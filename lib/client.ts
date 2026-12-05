@@ -103,15 +103,20 @@ export function useLiveEvents() {
 
 export type PublicSettings = Record<string, string> & { wave_link: string; wave_checkout: boolean; card_checkout: boolean; card_currencies: string };
 
-/** Card is offered only when the gateway is set up and takes this booking's currency. */
-export const cardFor = (s: PublicSettings | null | undefined, currency: string) => !!s?.card_checkout && (s.card_currencies ?? "").split(",").includes(currency);
+/**
+ * Card is offered when the gateway is set up and takes this booking's currency, or, for people abroad, when it takes
+ * dalasi: their card is charged the dalasi equivalent (see cardChargeGMD).
+ */
+export const cardFor = (s: PublicSettings | null | undefined, currency: string, residence?: string) => {
+  if (!s?.card_checkout) return false;
+  const takes = (s.card_currencies ?? "").split(",");
+  return takes.includes(currency) || (residence === "abroad" && takes.includes("GMD"));
+};
 export const useSettings = () => useApi<PublicSettings>("/api/settings/public", 300_000);
 
+/** Public numbers only: the goal and the team names (no money raised, no running counts). */
 export type Stats = {
   goal: number;
-  entries: number;
-  abroadEntries: number;
-  cities: { city: string; n: number }[];
-  teams: { code: string; name: string; kind: string; n: number }[];
+  teams: { code: string; name: string; kind: string }[];
 };
 export const useStats = () => useApi<Stats>("/api/stats", 60_000);

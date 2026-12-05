@@ -34,6 +34,8 @@ export type PaidOrder = {
   reference: string;
   status: "claimed" | "paid";
   method: PaymentMethodId;
+  /** What was charged: a card payment from abroad is charged in dalasi. */
+  currency: Currency;
   total: number;
   payerReference: string | null;
 };
@@ -86,7 +88,7 @@ const blank = (): Booking => ({
   steps: false,
   consents: { waiver: false, guardian: false, photos: false, news: false, acceptedAt: "" },
   donation: 0,
-  payMethod: "wave",
+  payMethod: "card",
   order: null,
 });
 
@@ -124,7 +126,7 @@ export const useBooking = create<Booking & Actions>()(
           contact: { ...s.contact, phone: home(s.contact.phone), emergency: { ...s.contact.emergency, phone: home(s.contact.emergency.phone) } },
           residence: r,
           currency: r === "gambia" ? "GMD" : s.currency === "GMD" ? "GBP" : s.currency,
-          payMethod: r === "gambia" ? "wave" : "remit",
+          payMethod: "card",
           donation: 0,
           participants: s.participants.map((p, i) =>
             // The virtual run is only for people abroad; everyone else at home picks between the 5 km and the walk.

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { House, GlobeHemisphereWest, MapPin, Check, Clock, UsersThree, Minus, Plus, CheckCircle, ArrowRight } from "@phosphor-icons/react";
 import { CITIES, CURRENCIES, RUN, type RaceEvent } from "@/lib/data";
-import { useLiveEvents, useStats } from "@/lib/client";
+import { useLiveEvents } from "@/lib/client";
 import { useBooking, entryPrice, fmt, lead, total } from "@/lib/store";
 import { isoForCity } from "@/lib/format";
 import { Segmented, Field, Combobox, Badge, RadioDot } from "@/components/ui/fields";
@@ -19,7 +19,6 @@ export default function ChooseEvent() {
   const router = useRouter();
   const me = lead(b);
   const EVENTS = useLiveEvents().filter((e) => e.open !== false);
-  const cities = useStats().data?.cities.length ?? 0;
   const abroad = b.residence === "abroad";
   const virtual = EVENTS.filter((e) => e.kind === "virtual");
   const inPerson = EVENTS.filter((e) => e.kind === "in-person");
@@ -73,7 +72,7 @@ export default function ChooseEvent() {
                       <GlobeHemisphereWest weight="fill" className="size-4" />
                     </span>
                     <span className="text-sm font-semibold">
-                      You count toward 62 Cities, One Gambia. {cities > 0 && <span className="font-normal text-cobalt/80">{cities} {cities === 1 ? "city" : "cities"} so far.</span>}
+                      You count toward 62 Cities, One Gambia.
                     </span>
                   </motion.div>
                 )}

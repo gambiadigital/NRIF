@@ -38,10 +38,6 @@ export function Challenge() {
                   <span className="block truncate font-semibold">{t.name}</span>
                   <span className="block font-mono text-xs text-white/55">{t.code}</span>
                 </span>
-                <span className="text-right">
-                  <span className="block font-bib text-2xl leading-none">{t.n}</span>
-                  <span className="text-[0.6875rem] text-white/55">runners</span>
-                </span>
               </li>
             ))}
           </ol>

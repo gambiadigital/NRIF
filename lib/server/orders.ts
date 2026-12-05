@@ -6,7 +6,7 @@ import { HttpError } from "./http";
 import { cardTakes } from "./cardConfig";
 import { e164 } from "./messages";
 import { CURRENCIES, PAYMENT_METHODS } from "@/lib/data";
-import { suggested } from "@/lib/format";
+import { cardChargeGMD, suggested, toGMD } from "@/lib/format";
 
 /*
  * Pay first. An order is the money for a booking before the booking exists: the entries (one event per person, the
@@ -109,12 +109,16 @@ export async function createOrder(input: OrderInput) {
   const m = PAYMENT_METHODS[input.method];
   if (!(input.residence === "gambia" ? m.home : m.abroad)) throw new HttpError(400, `${m.name} is not available ${input.residence === "gambia" ? "in The Gambia" : "from abroad"}. Choose another way to pay.`);
   const card = input.method === "card";
-  if (card && !cardTakes(input.currency)) throw new HttpError(400, "Card payments are taken in dalasi only. Choose another way to pay.");
+  // Modem Pay takes dalasi: a card payment in another currency is charged its dalasi equivalent.
+  const chargeCurrency = card && !cardTakes(input.currency) && input.residence === "abroad" ? "GMD" : input.currency;
+  if (card && !cardTakes(chargeCurrency)) throw new HttpError(400, "Card payments are taken in dalasi only. Choose another way to pay.");
   const payerReference = (input.payerReference ?? "").replace(/\s+/g, " ").trim();
   if (!card && payerReference.length < 3) throw new HttpError(400, "Enter the reference from your payment receipt or message");
   if (input.method === "wave" && !input.payerFrom) throw new HttpError(400, "Enter the Wave number you paid from");
 
-  const total = await priceEntries(input);
+  const quoted = await priceEntries(input);
+  const total = chargeCurrency === input.currency ? quoted : cardChargeGMD(quoted, input.currency);
+  const donation = chargeCurrency === input.currency ? input.donation : Math.round(toGMD(input.donation, input.currency));
   const reference = await newReference();
   const token = newToken();
   const from = input.payerFrom ? e164(input.payerFrom.iso, input.payerFrom.digits) : null;
@@ -127,9 +131,9 @@ export async function createOrder(input: OrderInput) {
       token,
       input.residence,
       input.residence === "abroad" ? input.city.trim() : null,
-      input.currency,
+      chargeCurrency,
       input.events,
-      input.donation,
+      donation,
       total,
       input.method,
       card ? null : payerReference,

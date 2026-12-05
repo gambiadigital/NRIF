@@ -20,6 +20,12 @@ export function toGMD(amount: number, currency: string) {
   return c ? (amount / c.perGBP) * GMD_PER_GBP : 0;
 }
 
+/** What a card payment is charged in dalasi. Modem Pay takes cards in GMD only, so pounds, dollars, euros and kronor
+ * are converted at GMD_PER_GBP and rounded up to a whole dalasi; the payer's bank converts back. */
+export function cardChargeGMD(amount: number, currency: string) {
+  return currency === "GMD" ? amount : Math.ceil(toGMD(amount, currency));
+}
+
 /** Suggested amount for someone abroad, in their currency, rounded to a friendly number. */
 export function suggested(gbp: number, currency: Currency) {
   const c = CURRENCIES.find((x) => x.code === currency) ?? CURRENCIES[0];

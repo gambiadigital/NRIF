@@ -88,15 +88,15 @@ export function WhyWeRun() {
 
         <div className="mt-20 grid grid-cols-2 gap-px overflow-hidden rounded-[1.75rem] border border-line bg-line lg:grid-cols-4">
           {[
-            { v: stats?.entries ?? 0, l: `Runners and walkers so far, of ${RUN.participantGoal.toLocaleString("en-GB")}`, f: (n: number) => Math.round(n).toLocaleString("en-GB"), of: RUN.participantGoal },
+            // NRIF's call (2026-12-05): no running counts in public, only what we are aiming for.
+            { v: RUN.participantGoal, l: "Runners and walkers we are aiming for", f: (n: number) => Math.round(n).toLocaleString("en-GB") },
             { v: 3, l: "Ways to take part", f: (n: number) => String(Math.round(n)) },
-            { v: stats?.cities.length ?? 0, l: `Cities abroad, of ${RUN.citiesGoal}`, f: (n: number) => String(Math.round(n)) },
+            { v: RUN.citiesGoal, l: "Cities abroad we want to light up", f: (n: number) => String(Math.round(n)) },
             { v: 1965, l: "Metres in the Heritage Walk", f: (n: number) => Math.round(n).toLocaleString("en-GB") },
           ].map((s) => (
             <div key={s.l} className="bg-white p-6 sm:p-8">
               <p className="font-bib text-[clamp(2.8rem,6vw,4.6rem)] text-navy">
                 <CountUp key={s.v} to={s.v} format={s.f} />
-                {"of" in s && s.of ? <span className="text-[0.4em] text-faint">/{s.of.toLocaleString("en-GB")}</span> : null}
               </p>
               <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
                 {s.l}

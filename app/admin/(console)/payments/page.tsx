@@ -47,8 +47,8 @@ type Data = { bookings: Row[]; methods: { method: string; confirmed: number; wai
 type Tab = "all" | "waiting" | "confirmed";
 
 const METHODS = [
-  { id: "wave", label: "Wave", short: "Wave", where: "NRIF's Wave merchant account" },
   { id: "card", label: "Visa or Mastercard", short: "Card", where: "the Modem Pay dashboard" },
+  { id: "wave", label: "Wave", short: "Wave", where: "NRIF's Wave merchant account" },
   { id: "yonna", label: "Yonna", short: "Yonna", where: "NRIF's Yonna account" },
   { id: "ecobank", label: "Ecobank", short: "Ecobank", where: "NRIF's Ecobank account" },
   { id: "remit", label: "Remitly or ACE", short: "Remitly / ACE", where: "NRIF's Yonna or Wave account" },

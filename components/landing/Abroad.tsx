@@ -4,17 +4,14 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { GlobeHemisphereWest, DeviceMobile, UploadSimple, Certificate } from "@phosphor-icons/react";
 import { RUN } from "@/lib/data";
-import { useStats } from "@/lib/client";
 import { useBooking } from "@/lib/store";
 import { CitiesMap } from "@/components/CitiesMap";
-import { Reveal, RiseLines, CountUp } from "@/components/ui/motion";
+import { Reveal, RiseLines } from "@/components/ui/motion";
 import { Button } from "@/components/ui/button";
 import { FlagBars } from "@/components/brand";
 
 export function Abroad() {
   const router = useRouter();
-  const stats = useStats().data;
-  const top = (stats?.cities ?? []).slice(0, 8);
   return (
     <section id="abroad" className="relative scroll-mt-16 overflow-hidden bg-navy py-24 text-white sm:py-32">
       <div className="absolute inset-x-0 top-0 h-1.5 flag-rule" />
@@ -33,21 +30,10 @@ export function Abroad() {
                 map. Home for January? The 5 km run and the Heritage Walk are open to you too.
               </p>
             </Reveal>
-            <Reveal delay={0.15} className="mt-8 flex items-end gap-6">
-              <div>
-                <p className="font-bib text-[5.4rem] leading-none text-white">
-                  <CountUp key={stats?.cities.length ?? 0} to={stats?.cities.length ?? 0} />
-                  <span className="text-white/30">/{RUN.citiesGoal}</span>
-                </p>
-                <p className="mt-1 text-sm text-white/55">cities counted so far</p>
-              </div>
-              <div className="mb-2 h-16 w-px bg-white/15" />
-              <div className="mb-1">
-                <p className="font-bib text-[2.6rem] leading-none text-white">
-                  <CountUp key={stats?.abroadEntries ?? 0} to={stats?.abroadEntries ?? 0} />
-                </p>
-                <p className="mt-1 text-sm text-white/55">entries from abroad</p>
-              </div>
+            {/* NRIF's call (2026-12-05): no running counts in public. The goal, and where it could come from. */}
+            <Reveal delay={0.15} className="mt-8">
+              <p className="font-bib text-[5.4rem] leading-none text-white">{RUN.citiesGoal}</p>
+              <p className="mt-1 text-sm text-white/55">cities around the world we want on the map, one for every year of independence</p>
             </Reveal>
             <Reveal delay={0.2} className="mt-8">
               <Button
@@ -67,17 +53,9 @@ export function Abroad() {
 
           <div>
             <Reveal className="relative rounded-[2rem] border border-white/10 bg-white/[0.03] p-3 sm:p-6">
-              <CitiesMap counts={stats?.cities} />
+              <CitiesMap />
             </Reveal>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {top.length === 0 && <p className="text-sm text-white/55">No cities yet. Yours could be the first on the map.</p>}
-              {top.map((c, i) => (
-                <Reveal key={c.city} delay={0.04 * i} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1.5 pl-3 pr-1.5 text-sm">
-                  {c.city}
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold tabular text-white">{c.n}</span>
-                </Reveal>
-              ))}
-            </div>
+            <p className="mt-4 text-sm text-white/55">Run where you live and your city lights up on the map.</p>
           </div>
         </div>
 

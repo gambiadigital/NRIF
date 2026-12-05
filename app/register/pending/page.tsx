@@ -82,7 +82,7 @@ function Pending() {
     if (payParam !== "card" || handled.current || !b || !settings) return;
     handled.current = true;
     window.history.replaceState(null, "", clean);
-    if (b.status === "pending" && cardFor(settings, b.currency)) setTimeout(() => void startCard(), 0);
+    if (b.status === "pending" && cardFor(settings, b.currency, b.residence)) setTimeout(() => void startCard(), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payParam, b, settings]);
 
@@ -139,7 +139,7 @@ function Pending() {
   }
 
   const abroad = b.residence === "abroad";
-  const cardOk = cardFor(settings, b.currency);
+  const cardOk = cardFor(settings, b.currency, b.residence);
   const methods = (Object.keys(PAYMENT_METHODS) as PaymentMethodId[]).filter((k) => (abroad ? PAYMENT_METHODS[k].abroad : PAYMENT_METHODS[k].home) && (k !== "card" || cardOk));
   const active = tab ?? (methods.includes(b.payMethod as PaymentMethodId) ? (b.payMethod as PaymentMethodId) : methods[0]!);
   const amount = money(b.total, b.currency as never, { decimals: b.currency !== "GMD" });

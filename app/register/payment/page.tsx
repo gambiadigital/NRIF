@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { HandHeart, ShieldCheck, WarningCircle, CreditCard, CircleNotch, CheckCircle, Copy, PaperPlaneTilt, ArrowRight, Receipt } from "@phosphor-icons/react";
 import { PAYMENT_METHODS, type Currency, type PaymentMethodId, type RaceEvent } from "@/lib/data";
 import { useBooking, lineItems, total, fmt, DONATION_PRESETS, newParticipant, type PaidOrder, type Phone } from "@/lib/store";
+import { cardChargeGMD, money } from "@/lib/format";
 import { api, cardFor, useSettings } from "@/lib/client";
 import { Badge, Field, PhoneField, RadioDot, TextInput } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
@@ -52,11 +53,13 @@ function Payment() {
   const items = lineItems(b);
   const presets = DONATION_PRESETS[b.currency] ?? DONATION_PRESETS.GMD!;
   const [other, setOther] = useState(b.donation > 0 && !presets.includes(b.donation));
-  const cardOk = cardFor(settings, b.currency);
+  const cardOk = cardFor(settings, b.currency, b.residence);
   const methods = (Object.keys(PAYMENT_METHODS) as PaymentMethodId[]).filter((k) => (b.residence === "gambia" ? PAYMENT_METHODS[k].home : PAYMENT_METHODS[k].abroad) && (k !== "card" || cardOk));
   const method = methods.includes(b.payMethod) ? b.payMethod : methods[0]!;
   const sum = total(b);
   const amount = fmt(b, sum);
+  // Card is charged in dalasi; from abroad that is the converted amount, shown next to the price in their currency.
+  const cardAmount = b.currency === "GMD" ? amount : money(cardChargeGMD(sum, b.currency), "GMD");
   const [payRef, setPayRef] = useState("");
   const [from, setFrom] = useState<Phone>({ iso: b.contact.phone.iso || "GM", digits: "" });
   const [tried, setTried] = useState(false);
@@ -75,11 +78,13 @@ function Payment() {
     if (o.status !== "claimed" && o.status !== "paid") return false;
     const s = useBooking.getState();
     const mine = s.participants.map((p) => p.eventId).sort().join("|") === [...o.events].sort().join("|");
-    const order: PaidOrder = { id: o.id, token, reference: o.reference, status: o.status, method: o.method, total: o.total, payerReference: o.payerReference };
+    const order: PaidOrder = { id: o.id, token, reference: o.reference, status: o.status, method: o.method, currency: o.currency as Currency, total: o.total, payerReference: o.payerReference };
+    // A card payment from abroad is charged in dalasi, but prices stay in the person's own currency.
+    const shown = o.residence === "abroad" && o.currency === "GMD" ? (s.currency !== "GMD" ? s.currency : "GBP") : (o.currency as Currency);
     s.patch({
       residence: o.residence,
       city: o.city,
-      currency: o.currency as Currency,
+      currency: shown,
       donation: o.donation,
       payMethod: o.method,
       order,
@@ -309,6 +314,11 @@ function Payment() {
               <div className="mb-5 rounded-2xl bg-paper p-3 sm:p-4">
                 <CardBrands large />
                 <p className="mt-2 text-[0.8125rem] text-muted">Debit or credit, from any bank. Modem Pay is NRIF&apos;s card payment provider in The Gambia.</p>
+                {b.currency !== "GMD" && (
+                  <p className="mt-3 rounded-xl bg-white px-3 py-2.5 text-sm text-navy ring-1 ring-line">
+                    Your card is charged in Gambian dalasi: <b>{cardAmount}</b> (about {amount}). Your bank converts it at its own rate.
+                  </p>
+                )}
               </div>
               {checking ? (
                 <p role="status" className="flex items-center gap-3 rounded-2xl bg-navy px-5 py-4 text-[0.9375rem] text-white">
@@ -317,7 +327,7 @@ function Payment() {
               ) : (
                 <ol className="space-y-3 text-[0.9375rem] text-navy">
                   {[
-                    <>Tap <b>Pay {amount} by card</b>.</>,
+                    <>Tap <b>Pay {cardAmount} by card</b>.</>,
                     <>Enter your Visa or Mastercard, debit or credit, on Modem Pay&apos;s secure page.</>,
                     <>You come straight back here to add everyone&apos;s names. Your bibs arrive as soon as you finish.</>,
                   ].map((x, i) => (
@@ -369,7 +379,7 @@ function Payment() {
       <StepFooter back="/register">
         {method === "card" ? (
           <Button size="lg" variant="ink" icon={busy ? <CircleNotch weight="bold" className="size-5 animate-spin" /> : <CreditCard weight="bold" className="size-5" />} onClick={payByCard} disabled={busy || checking || !cardOk}>
-            {busy ? "Opening the card page…" : openCard ? `Try the card again` : `Pay ${amount} by card`}
+            {busy ? "Opening the card page…" : openCard ? `Try the card again` : `Pay ${cardAmount} by card`}
           </Button>
         ) : (
           <Button size="lg" icon={busy ? <CircleNotch weight="bold" className="size-5 animate-spin" /> : <PaperPlaneTilt weight="fill" className="size-5" />} onClick={claim} disabled={busy}>
@@ -398,7 +408,7 @@ function PaidAlready() {
           </span>
           <div className="min-w-0">
             <p className="font-bold text-navy">
-              {fmt(b, o.total)} {o.status === "paid" ? "paid by card" : `by ${PAYMENT_METHODS[o.method].name}`}
+              {money(o.total, (o.currency ?? b.currency) as never, { decimals: (o.currency ?? b.currency) !== "GMD" })} {o.status === "paid" ? "paid by card" : `by ${PAYMENT_METHODS[o.method].name}`}
             </p>
             <p className="text-sm text-muted">
               Your booking reference <b className="font-mono text-navy">{o.reference}</b>
