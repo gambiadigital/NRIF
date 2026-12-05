@@ -15,7 +15,7 @@ import { payByCard } from "@/lib/card-client";
 import { useBookingData, formatHold } from "@/lib/booking-client";
 import { Button } from "@/components/ui/button";
 import { PhoneField } from "@/components/ui/fields";
-import { PayMark, ECOBANK_QR } from "@/components/register/PayMethods";
+import { PayMark, ECOBANK_QR, CardBrands } from "@/components/register/PayMethods";
 import { cn } from "@/lib/cn";
 
 export default function PendingPage() {
@@ -324,6 +324,7 @@ function Pending() {
               )}
               {active === "card" && (
                 <div>
+                  <CardBrands large className="mb-5" />
                   <Steps
                     items={[
                       <>Tap <b>Pay {amount} by card</b>.</>,

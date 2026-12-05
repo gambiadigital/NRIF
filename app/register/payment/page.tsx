@@ -11,7 +11,7 @@ import { api, cardFor, useSettings } from "@/lib/client";
 import { Badge, Field, PhoneField, RadioDot, TextInput } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { StepFooter, StepTitle, SectionCard } from "@/components/register/Shell";
-import { PayMark } from "@/components/register/PayMethods";
+import { PayMark, CardBrands, ModemPayMark } from "@/components/register/PayMethods";
 import { PayHow, PAYER_REF } from "@/components/register/PayHow";
 import { cn } from "@/lib/cn";
 
@@ -283,8 +283,14 @@ function Payment() {
               <RadioDot checked={on} />
               <PayMark id={k} />
               <span className="min-w-0 flex-1">
-                <span className="block font-bold text-navy">{k === "ecobank" && b.residence === "abroad" ? "Ecobank, international transfer" : m.name}</span>
-                <span className="block text-sm text-muted">{m.note}</span>
+                <span className="block font-bold text-navy">{k === "ecobank" && b.residence === "abroad" ? "Ecobank, international transfer" : k === "card" ? "Card: Visa or Mastercard" : m.name}</span>
+                {k === "card" ? (
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+                    Debit or credit · secured by <ModemPayMark className="text-sm" />
+                  </span>
+                ) : (
+                  <span className="block text-sm text-muted">{m.note}</span>
+                )}
               </span>
               {k === "card" && (
                 <Badge tone="forest" className="hidden sm:inline-flex">
@@ -300,6 +306,10 @@ function Payment() {
         <motion.div key={method} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
           {method === "card" ? (
             <SectionCard className="mt-6" title="Pay by card" icon={<CreditCard weight="bold" className="size-4" />}>
+              <div className="mb-5 rounded-2xl bg-paper p-3 sm:p-4">
+                <CardBrands large />
+                <p className="mt-2 text-[0.8125rem] text-muted">Debit or credit, from any bank. Modem Pay is NRIF&apos;s card payment provider in The Gambia.</p>
+              </div>
               {checking ? (
                 <p role="status" className="flex items-center gap-3 rounded-2xl bg-navy px-5 py-4 text-[0.9375rem] text-white">
                   <CircleNotch weight="bold" className="size-5 shrink-0 animate-spin" /> Checking your card payment with the bank…
