@@ -1,10 +1,9 @@
 import { q, settings } from "@/lib/server/db";
 import { json, route } from "@/lib/server/http";
 
-/** The landing page's live numbers: money confirmed, paid entries, cities abroad, and the biggest teams. */
+/** The landing page's live numbers: paid entries, cities abroad, the biggest teams and the goal. The money raised stays in the admin. */
 export const GET = route(async () => {
-  const [[raised], [entries], cities, teams, s] = await Promise.all([
-  q<{ v: string }>("select coalesce(sum(total), 0) as v from bookings where status = 'paid' and currency = 'GMD'"),
+  const [[entries], cities, teams, s] = await Promise.all([
   q<{ v: number; abroad: number }>(
     "select count(*)::int as v, count(*) filter (where b.residence = 'abroad')::int as abroad from participants p join bookings b on b.id = p.booking_id where b.status = 'paid'",
   ),
@@ -17,7 +16,6 @@ export const GET = route(async () => {
   settings(["fund_goal_gmd"]),
   ]);
   return json({
-    raised: Number(raised?.v ?? 0),
     goal: Number(s.fund_goal_gmd || 20_000_000),
     entries: entries?.v ?? 0,
     abroadEntries: entries?.abroad ?? 0,

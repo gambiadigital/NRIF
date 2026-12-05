@@ -108,7 +108,6 @@ export const cardFor = (s: PublicSettings | null | undefined, currency: string) 
 export const useSettings = () => useApi<PublicSettings>("/api/settings/public", 300_000);
 
 export type Stats = {
-  raised: number;
   goal: number;
   entries: number;
   abroadEntries: number;

@@ -36,9 +36,7 @@ function PriorityIcon({ name, className }: { name: string; className?: string })
 
 export function WhyWeRun() {
   const stats = useStats().data;
-  const raised = stats?.raised ?? 0;
   const goal = stats?.goal ?? RUN.goal;
-  const pct = Math.min(100, (raised / goal) * 100);
   return (
     <section id="why" className="relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
       <div className="mx-auto max-w-[88rem] px-4 sm:px-6 lg:px-10">
@@ -78,27 +76,11 @@ export function WhyWeRun() {
               </div>
             </Reveal>
             <Reveal delay={0.2} className="relative -mt-28 ml-auto mr-4 w-[min(24rem,92%)] rounded-[1.5rem] bg-white p-6 shadow-pop sm:mr-[-1.5rem]">
-              <div className="flex items-baseline justify-between">
-                <p className="font-label text-muted">Run goal</p>
-                <p className="text-sm font-semibold text-navy">GMD {goal.toLocaleString("en-GB")}</p>
-              </div>
-              <p className="mt-3 font-bib text-[3.2rem] text-forest">
-                <CountUp key={raised} to={raised} format={(n) => `GMD ${Math.round(n).toLocaleString("en-GB")}`} />
-              </p>
-              <div className="mt-3 h-3 overflow-hidden rounded-full bg-sand">
-                <motion.div
-                  initial={{ width: 0 }}
-                  whileInView={{ width: `${Math.max(1.5, pct)}%` }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative h-full overflow-hidden rounded-full bg-forest"
-                >
-                  <span className="absolute inset-y-0 w-1/3 animate-shine bg-white/30" />
-                </motion.div>
-              </div>
-              <p className="mt-3 flex items-center justify-between text-[0.8125rem] text-muted">
-                <span>Live total, updated as entries come in</span>
-                <span className="font-semibold text-navy">{pct < 1 && pct > 0 ? "<1" : pct.toFixed(0)}%</span>
+              {/* NRIF's call (2026-12-05): the goal is shown, the running total is not. */}
+              <p className="font-label text-muted">The goal</p>
+              <p className="mt-3 font-bib text-[3.2rem] leading-none text-forest">{goal >= 1_000_000 ? `GMD ${(goal / 1_000_000).toLocaleString("en-GB")} million` : `GMD ${goal.toLocaleString("en-GB")}`}</p>
+              <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
+                For NRIF&apos;s Endowment Fund, which backs Gambian research and innovation. Every entry and every donation counts toward it.
               </p>
             </Reveal>
           </div>

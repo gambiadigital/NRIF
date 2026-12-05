@@ -5,12 +5,10 @@ import Image from "next/image";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { CalendarBlank, MapPin, PersonSimpleRun, X, ArrowDown } from "@phosphor-icons/react";
 import { RUN } from "@/lib/data";
-import { api, useStats } from "@/lib/client";
+import { api } from "@/lib/client";
 import { useBooking } from "@/lib/store";
-import { compactGMD } from "@/lib/format";
 import { ButtonLink } from "@/components/ui/button";
 import { Countdown } from "@/components/Countdown";
-import { CountUp } from "@/components/ui/motion";
 import { FlagBars } from "@/components/brand";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -22,9 +20,6 @@ export function Hero() {
   const fade = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
   const [src, setSrc] = useState<string | null>(null);
   const [referrer, setReferrer] = useState<{ bib: string; first: string; event: string } | null>(null);
-  const stats = useStats().data;
-  const raised = stats?.raised ?? 0;
-  const goal = stats?.goal ?? RUN.goal;
 
   useEffect(() => {
     // Where this visitor came from travels with their booking: ?src= for the channel, ?ref= for a runner's share link.
@@ -180,43 +175,11 @@ export function Hero() {
             <p className="font-label text-white/60">The run starts in</p>
             <Countdown className="mt-3" />
             <div className="my-5 h-px bg-white/10" />
-            {stats && stats.entries === 0 && raised === 0 ? (
-              <div>
-                <p className="font-label text-white/60">Registration is open</p>
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/80">Be one of the first of {RUN.participantGoal.toLocaleString("en-GB")} on the start list. Every entry grows the fund for Gambian research.</p>
-              </div>
-            ) : (
-              <>
-            <div className="flex items-end justify-between">
-              <div>
-                <p className="font-label text-white/60">Raised for the fund</p>
-                <p className="mt-1.5 font-bib text-[2.4rem] text-white">
-                  <CountUp key={raised} to={raised} format={(n) => `GMD ${Math.round(n).toLocaleString("en-GB")}`} />
-                </p>
-              </div>
-              <span className="mb-1.5 text-sm text-white/55">of {compactGMD(goal)}</span>
+            {/* NRIF's call (2026-12-05): the money raised and the running counts are not shown publicly. */}
+            <div>
+              <p className="font-label text-white/60">Registration is open</p>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/80">Be one of the first of {RUN.participantGoal.toLocaleString("en-GB")} on the start list. Every entry grows the fund for Gambian research.</p>
             </div>
-            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.max(1.5, Math.min(100, (raised / goal) * 100))}%` }}
-                transition={{ delay: 1.4, duration: 1.6, ease: EASE }}
-                className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-forest),var(--color-forest-400))]"
-              />
-            </div>
-            <div className="mt-4 flex gap-4 text-[0.8125rem] text-white/70">
-              <span>
-                <b className="text-white">{(stats?.entries ?? 0).toLocaleString("en-GB")}</b> of {RUN.participantGoal.toLocaleString("en-GB")} entries
-              </span>
-              <span>
-                <b className="text-white">
-                  {stats?.cities.length ?? 0} of {RUN.citiesGoal}
-                </b>{" "}
-                cities abroad
-              </span>
-            </div>
-              </>
-            )}
           </motion.aside>
         </div>
       </motion.div>
