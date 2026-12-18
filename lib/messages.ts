@@ -16,6 +16,16 @@ export const SUBJECTS: Record<string, string> = {
 
 export const DEFAULT_SUBJECT = "Run for Independence";
 
+/**
+ * Emails with no staff-editable template behind them (Back my run, 2026-12-18): written by the server with their own
+ * words and design, stored whole in the outbox. Their names, for Admin → Messages and the booking drawer.
+ */
+export const SYSTEM_EMAILS: Record<string, string> = {
+  "gift-thanks": "Gift receipt",
+  "gift-runner": "Someone backed a runner",
+  "share-nudge": "Share nudge (10 people)",
+};
+
 export function render(body: string, vars: Record<string, string>) {
   return body.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
 }

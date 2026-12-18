@@ -2,10 +2,12 @@ import { q, log } from "@/lib/server/db";
 import { HttpError, json, route } from "@/lib/server/http";
 import { flushOutbox, queueForBooking } from "@/lib/server/messages";
 import { settleOpenCards } from "@/lib/server/modempay";
+import { queueShareNudges } from "@/lib/server/giftEmails";
 
 /*
  * Once a day (vercel.json): release unpaid places after their 5-day hold, remind on day 3, send the race-week emails on
- * their dates, then push the outbox. Vercel calls it with "Authorization: Bearer $CRON_SECRET".
+ * their dates, nudge runners who have not shared their Back my run page with 10 people yet, then push the outbox.
+ * Vercel calls it with "Authorization: Bearer $CRON_SECRET".
  */
 export const GET = route(async (req: Request) => {
   if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) throw new HttpError(401, "Not allowed");
@@ -44,9 +46,14 @@ export const GET = route(async (req: Request) => {
     raceTexts += ids.length;
   }
 
-  // Card checkouts opened for pay-first orders and never paid: close them after two days.
+  // Back my run: one nudge per booking, two days after paying, while a runner's page has reached fewer than 10 people.
+  const nudges = await queueShareNudges(200).catch((e) => (console.error("share nudges", e), 0));
+
+  // Modem Pay checkouts (card or mobile money) opened for pay-first orders or gifts and never paid: close them after two
+  // days. A payment that still lands later revives its order (see settleCardOrder).
   await q("update orders set status = 'cancelled' where status = 'open' and created_at < now() - interval '2 days'");
+  await q("update donations set status = 'cancelled' where status = 'open' and created_at < now() - interval '2 days'");
 
   const { sent } = await flushOutbox(60);
-  return json({ cardsPaid, released: released.length, reminders: due.length, raceTexts, sent });
+  return json({ cardsPaid, released: released.length, reminders: due.length, raceTexts, nudges, sent });
 });

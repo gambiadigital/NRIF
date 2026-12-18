@@ -5,12 +5,18 @@ import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { ECOBANK_QR } from "@/components/register/PayMethods";
-import type { PaymentMethodId } from "@/lib/data";
+import { MANUAL_METHOD_IDS } from "@/lib/data";
 
 /*
- * How to pay NRIF by each method, before registering (pay first). There is no booking reference yet, so payers put
- * their own name in any reference box and keep the transaction reference from their receipt: they type it in next.
+ * How to pay NRIF by each method that staff check by hand, before registering (pay first): Ecobank, Remitly/ACE, and
+ * Wave or Yonna when Modem Pay is not taking them. There is no booking reference yet, so payers put their own name in
+ * any reference box and keep the transaction reference from their receipt: they type it in next. Card and the mobile
+ * money wallets through Modem Pay need none of this: they are confirmed automatically.
  */
+
+/** The ways to pay that staff check by hand. */
+export type ManualMethodId = (typeof MANUAL_METHOD_IDS)[number];
+export const isManualMethod = (id: string): id is ManualMethodId => (MANUAL_METHOD_IDS as readonly string[]).includes(id);
 
 export type PaySettings = { wave_number?: string; yonna_number?: string; ecobank_account?: string; ecobank_name?: string; wave_link?: string };
 
@@ -39,14 +45,14 @@ export function QrTile({ children, caption }: { children: ReactNode; caption: st
 }
 
 /** What the payer types after paying, per method: the label, where to find it, and whether we need the paying number. */
-export const PAYER_REF: Record<Exclude<PaymentMethodId, "card">, { label: string; hint: string; placeholder: string; from: "required" | "optional" | null; fromLabel: string }> = {
+export const PAYER_REF: Record<ManualMethodId, { label: string; hint: string; placeholder: string; from: "required" | "optional" | null; fromLabel: string }> = {
   wave: { label: "Wave transaction ID", hint: "On the receipt in the Wave app, under the payment.", placeholder: "e.g. T_8F3K2Q91", from: "required", fromLabel: "The Wave number you paid from" },
   yonna: { label: "Yonna transaction ID", hint: "In the confirmation message from Yonna.", placeholder: "e.g. YN24113091", from: "optional", fromLabel: "The Yonna number you paid from" },
   ecobank: { label: "Transaction reference", hint: "On your transfer receipt, or in your banking app.", placeholder: "e.g. FT24113ABC12", from: null, fromLabel: "" },
   remit: { label: "Remitly or ACE reference number", hint: "In the confirmation from Remitly or ACE.", placeholder: "e.g. RM 4321 8765", from: "optional", fromLabel: "Your phone number" },
 };
 
-export function PayHow({ method, amount, abroad, settings }: { method: Exclude<PaymentMethodId, "card">; amount: string; abroad: boolean; settings: PaySettings | null | undefined }) {
+export function PayHow({ method, amount, abroad, settings }: { method: ManualMethodId; amount: string; abroad: boolean; settings: PaySettings | null | undefined }) {
   const waveLink = settings?.wave_link || WAVE_LINK_FALLBACK;
   const waveNumber = settings?.wave_number || "+220 83 379 6680";
   const yonnaNumber = settings?.yonna_number || "+220 83 379 6680";

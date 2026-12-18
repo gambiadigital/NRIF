@@ -13,7 +13,7 @@ import { useAdmin, hhmm, dayLabel } from "@/lib/admin-client";
 import { cn } from "@/lib/cn";
 
 type Overview = {
-  kpis: { entries: number; bookings: number; pending: number; pending_late: number; claimed: number; raised: number; today: number; goal: number };
+  kpis: { entries: number; bookings: number; pending: number; pending_late: number; claimed: number; raised: number; entriesRaised?: number; giftsRaised?: number; gifts?: number; today: number; goal: number };
   daily: { day: string; n: number }[];
   byEvent: { id: string; name: string; n: number }[];
   bySource: { source: string; n: number }[];
@@ -42,9 +42,9 @@ export default function Overview() {
   const days = clock?.days ?? 0;
   const kpis = [
     { label: "Confirmed entries", value: k?.entries ?? 0, delta: `${k?.today ?? 0} booked in the last day`, icon: Users, tone: "text-forest bg-forest-50", f: (n: number) => Math.round(n).toLocaleString("en-GB") },
-    { label: "Raised for the fund", value: k?.raised ?? 0, delta: `${k ? ((k.raised / k.goal) * 100).toFixed(1) : 0}% of GMD ${((k?.goal ?? RUN.goal) / 1e6).toFixed(0)}m`, icon: CurrencyCircleDollar, tone: "text-ember bg-ember-50", f: (n: number) => `GMD ${Math.round(n).toLocaleString("en-GB")}` },
+    { label: "Raised for the fund", value: k?.raised ?? 0, delta: `${k ? ((k.raised / k.goal) * 100).toFixed(1) : 0}% of GMD ${((k?.goal ?? RUN.goal) / 1e6).toFixed(0)}m${k?.giftsRaised ? ` · GMD ${k.giftsRaised.toLocaleString("en-GB")} in ${k.gifts} ${k.gifts === 1 ? "gift" : "gifts"}` : ""}`, icon: CurrencyCircleDollar, tone: "text-ember bg-ember-50", f: (n: number) => `GMD ${Math.round(n).toLocaleString("en-GB")}` },
     { label: "Waiting for payment", value: k?.pending ?? 0, delta: `${k?.pending_late ?? 0} past day 3`, icon: HourglassMedium, tone: "text-cobalt bg-cobalt-50", f: (n: number) => String(Math.round(n)) },
-    { label: "Say they have paid", value: k?.claimed ?? 0, delta: "Look for these and confirm them", icon: PaperPlaneTilt, tone: "text-ember bg-ember-50", f: (n: number) => String(Math.round(n)) },
+    { label: "Say they have paid", value: k?.claimed ?? 0, delta: "Bank transfers and Remitly/ACE to find and confirm", icon: PaperPlaneTilt, tone: "text-ember bg-ember-50", f: (n: number) => String(Math.round(n)) },
   ];
   const abroad = data?.residence?.abroad ?? 0;
   const home = data?.residence?.home ?? 0;

@@ -1,18 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
-import { CalendarBlank, Pulse, UploadSimple, Certificate, DownloadSimple, ShareNetwork, MapPin, Clock, IdentificationCard, ShieldCheck } from "@phosphor-icons/react";
+import { CalendarBlank, Pulse, UploadSimple, Certificate, DownloadSimple, MapPin, Clock, IdentificationCard, ShieldCheck } from "@phosphor-icons/react";
 import { RUN, eventById } from "@/lib/data";
 import { money } from "@/lib/format";
 import { useBookingData } from "@/lib/booking-client";
 import { EntryGate } from "@/components/EntryGate";
 import { Bib } from "@/components/Bib";
 import { Button } from "@/components/ui/button";
-import { ShareSheet } from "@/components/ShareCard";
+import { BackMyRun } from "@/components/give/BackMyRun";
 import { Tilt } from "@/components/ui/motion";
 import { celebrate } from "@/lib/celebrate";
 
@@ -34,7 +34,6 @@ function VirtualConfirmation() {
   const router = useRouter();
   const { data: b, error, loading } = useBookingData(ref, key);
   const bibRef = useRef<HTMLDivElement>(null);
-  const [share, setShare] = useState(false);
 
   useEffect(() => {
     if (!b) return;
@@ -118,9 +117,10 @@ function VirtualConfirmation() {
               Upload my run (opens 23 Jan)
             </Button>
           </div>
-          <button onClick={() => setShare(true)} className="mt-2 flex items-center gap-2 py-2.5 text-left text-sm font-semibold text-cobalt hover:underline">
-            <ShareNetwork weight="bold" className="size-4" /> Share that you are running from {b.city?.split(",")[0] || b.town || "abroad"}
-          </button>
+
+          <div id="back-my-run" className="mt-10 scroll-mt-[calc(var(--header-h)+1rem)]">
+            <BackMyRun refCode={ref} accessKey={key} />
+          </div>
         </div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.8, ease: EASE }} className="lg:pt-28">
@@ -153,7 +153,6 @@ function VirtualConfirmation() {
           <p className="mt-4 px-1 text-sm text-muted">Home for January after all? Contact NRIF to move to the 5 km run or the Heritage Walk.</p>
         </motion.div>
       </div>
-      <ShareSheet open={share} onOpenChange={setShare} distance={ev.distance} name={lead.fullName.split(" ")[0]!} bib={bib} virtual />
     </div>
   );
 }

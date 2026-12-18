@@ -13,6 +13,7 @@ import { PayMark } from "@/components/register/PayMethods";
 import { api } from "@/lib/client";
 import { useAdmin, useNow, when, ago, adminChanged, STATUS_LABEL, STATUS_TONE } from "@/lib/admin-client";
 import { money } from "@/lib/format";
+import { PAYMENT_METHODS } from "@/lib/data";
 import { cn } from "@/lib/cn";
 
 type Row = {
@@ -42,17 +43,21 @@ type Row = {
   bibs: string | null;
 };
 /** Pay first: money claimed or paid by someone who has not filled in their names yet. */
-type Unfinished = { id: string; reference: string; total: number; currency: string; method: string; payer_reference: string | null; payer_from: string | null; status: "claimed" | "paid"; claimed_at: string | null; paid_at: string | null; created_at: string; entries: number };
+type Unfinished = { id: string; reference: string; total: number; currency: string; method: string; payer_reference: string | null; payer_from: string | null; status: "claimed" | "paid"; claimed_at: string | null; paid_at: string | null; created_at: string; entries: number; link: string; stuck: string | null };
 type Data = { bookings: Row[]; methods: { method: string; confirmed: number; waiting: number }[]; unfinished: Unfinished[] };
 type Tab = "all" | "waiting" | "confirmed";
 
-const METHODS = [
-  { id: "card", label: "Visa or Mastercard", short: "Card", where: "the Modem Pay dashboard" },
-  { id: "wave", label: "Wave", short: "Wave", where: "NRIF's Wave merchant account" },
-  { id: "yonna", label: "Yonna", short: "Yonna", where: "NRIF's Yonna account" },
-  { id: "ecobank", label: "Ecobank", short: "Ecobank", where: "NRIF's Ecobank account" },
-  { id: "remit", label: "Remitly or ACE", short: "Remitly / ACE", where: "NRIF's Yonna or Wave account" },
-] as const;
+/**
+ * Every way to pay. Card and mobile money go through Modem Pay and confirm themselves; an older Wave or Yonna payment
+ * (made to NRIF's own number before 18 December 2026) and every Ecobank or Remitly/ACE payment is found by staff.
+ */
+const WHERE: Record<string, string> = {
+  wave: "NRIF's Wave merchant account, or the Modem Pay dashboard",
+  yonna: "NRIF's Yonna account, or the Modem Pay dashboard",
+  ecobank: "NRIF's Ecobank account",
+  remit: "NRIF's Yonna or Wave account",
+};
+const METHODS = Object.values(PAYMENT_METHODS).map((m) => ({ id: m.id, label: m.name, short: m.short, where: WHERE[m.id] ?? "the Modem Pay dashboard" }));
 const method = (id: string) => METHODS.find((m) => m.id === id) ?? { id, label: id, short: id, where: "NRIF's accounts" };
 const KNOWN = METHODS.map((m) => m.id) as string[];
 
@@ -140,7 +145,7 @@ export default function Payments() {
     <div className="mx-auto max-w-7xl">
       <AdminTitle
         title="Payments"
-        sub="Look for each payment in NRIF's accounts by its reference, then confirm it. Confirming issues the bibs and emails the runner, recorded under your name."
+        sub="Card and mobile money (Wave, Yonna, AfriMoney, QMoney, APS, MyNafa) go through Modem Pay and confirm themselves. Bank transfers and Remitly/ACE, and Wave or Yonna payments made to NRIF's own number before 18 December, need you: find each one by its reference, then confirm it. Confirming issues the bibs and emails the runner, recorded under your name."
         actions={
           <Button variant="line" icon={<ArrowsClockwise weight="bold" className={cn("size-4", loading && "animate-spin")} />} onClick={() => reload()}>
             Refresh
@@ -165,7 +170,7 @@ export default function Payments() {
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5 @4xl:gap-3">
+        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5 @4xl:gap-3 @6xl:grid-cols-9">
         {METHODS.map((m) => {
           const t = tile(m.id);
           const on = only === m.id;
@@ -489,7 +494,7 @@ function UnfinishedList({ rows, now }: { rows: Unfinished[]; now: number }) {
           <span className="block font-semibold text-navy">
             {rows.length} {rows.length === 1 ? "payment is" : "payments are"} waiting for names
           </span>
-          <span className="block text-sm text-muted">They paid first but have not filled in their details yet. They appear below to confirm once they do.</span>
+          <span className="block text-sm text-muted">They paid first but have not filled in their details yet. Card and mobile money ones confirm themselves once they do; the rest appear below to confirm. Stuck? Copy their finish link and send it to them.</span>
         </span>
         <span className="shrink-0 text-sm font-semibold text-cobalt">{open ? "Hide" : "Show"}</span>
       </button>
@@ -503,7 +508,7 @@ function UnfinishedList({ rows, now }: { rows: Unfinished[]; now: number }) {
                 {method(u.method).label} · {u.entries} {u.entries === 1 ? "entry" : "entries"}
               </span>
               <span className="text-muted">
-                {u.status === "paid" ? "Paid by card" : (
+                {u.status === "paid" ? `Paid by ${u.method === "card" ? "card" : method(u.method).label} (Modem Pay)` : (
                   <>
                     ref <span className="font-mono text-navy">{u.payer_reference}</span>
                   </>
@@ -514,7 +519,26 @@ function UnfinishedList({ rows, now }: { rows: Unfinished[]; now: number }) {
                   </>
                 ) : null}
               </span>
-              <span className="ml-auto text-xs text-faint">{ago(u.claimed_at ?? u.paid_at ?? u.created_at, now)}</span>
+              <span className="ml-auto flex items-center gap-3">
+                <span className="text-xs text-faint">{ago(u.claimed_at ?? u.paid_at ?? u.created_at, now)}</span>
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(u.link).then(
+                      () => toast.success("Finish link copied", { description: `Send it to the payer of ${u.reference}. It opens their payment so they can add the names.` }),
+                      () => toast.error("Could not copy the link"),
+                    );
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-semibold text-navy hover:border-line-strong"
+                >
+                  <Copy weight="bold" className="size-3.5" /> Copy finish link
+                </button>
+              </span>
+              {u.stuck && (
+                <span className="flex w-full items-start gap-1.5 text-xs text-ember-600">
+                  <WarningCircle weight="fill" className="mt-px size-3.5 shrink-0" />
+                  {u.stuck.replace(/^RFI-[A-Z0-9]{4}: /, "")}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -601,7 +625,9 @@ function ConfirmSheet({ row, me, onClose }: { row: Row | null; me: Me | null; on
                 <b className="font-mono text-white">{r.payer_from ?? `the number ending ${r.phone_tail}`}</b>.
               </p>
             )}
-            {r.pay_method === "card" && <p className="mt-3 text-sm text-white/80">Card payments show in Modem Pay with the description “Booking {r.reference}”.</p>}
+            {!r.payer_reference && r.pay_method !== "wave" && (PAYMENT_METHODS[r.pay_method as keyof typeof PAYMENT_METHODS]?.wallet || r.pay_method === "card") && (
+              <p className="mt-3 text-sm text-white/80">Modem Pay payments show in its dashboard with the description “Booking {r.reference}”. They normally confirm themselves.</p>
+            )}
           </div>
 
           <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">

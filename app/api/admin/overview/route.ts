@@ -5,7 +5,7 @@ import { toGMD } from "@/lib/format";
 
 export const GET = route(async () => {
   await requireAdmin();
-  const [k, daily, byEvent, bySource, residence, cities, activity, s, money] = await Promise.all([
+  const [k, daily, byEvent, bySource, residence, cities, activity, s, money, gifts] = await Promise.all([
   one<{ entries: number; bookings: number; pending: number; pending_late: number; claimed: number; today: number }>(
     `select
        (select count(*)::int from participants p join bookings b on b.id = p.booking_id where b.status = 'paid') as entries,
@@ -44,7 +44,21 @@ export const GET = route(async () => {
     `select currency, sum(total)::float as amount from bookings
       where status = 'paid' or (status = 'pending' and payer_claimed_at is not null) group by 1`,
   ),
+  // Back my run: gifts paid through Modem Pay (always dalasi), through a runner's page or straight to the fund.
+  one<{ amount: number; n: number; runners: number }>(
+    `select coalesce(sum(amount), 0)::float as amount, count(*)::int as n, count(*) filter (where fundraiser_id is not null)::int as runners
+       from donations where status = 'paid'`,
+  ),
   ]);
-  const raised = Math.round(money.reduce((sum, m) => sum + toGMD(m.amount, m.currency), 0));
-  return json({ kpis: { ...k, raised, goal: Number(s.fund_goal_gmd || 20_000_000) }, daily, byEvent, bySource, residence, cities, activity });
+  const entriesRaised = Math.round(money.reduce((sum, m) => sum + toGMD(m.amount, m.currency), 0));
+  const giftsRaised = Math.round(gifts?.amount ?? 0);
+  return json({
+    kpis: { ...k, raised: entriesRaised + giftsRaised, entriesRaised, giftsRaised, gifts: gifts?.n ?? 0, goal: Number(s.fund_goal_gmd || 20_000_000) },
+    daily,
+    byEvent,
+    bySource,
+    residence,
+    cities,
+    activity,
+  });
 });

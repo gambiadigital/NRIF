@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { HourglassMedium, Copy, Check, Bell, Money, CalendarX, PaperPlaneTilt, CheckCircle, ArrowSquareOut, WarningCircle, ArrowClockwise, CreditCard, ShieldCheck, CircleNotch, ShareNetwork, WhatsappLogo } from "@phosphor-icons/react";
-import { PAYMENT_METHODS, eventById, type PaymentMethodId } from "@/lib/data";
+import { PAYMENT_METHODS, eventById, type PaymentMethodId, MANUAL_METHOD_IDS } from "@/lib/data";
 import { money } from "@/lib/format";
 import { api, cardFor, useSettings } from "@/lib/client";
 import { payByCard } from "@/lib/card-client";
@@ -140,7 +140,11 @@ function Pending() {
 
   const abroad = b.residence === "abroad";
   const cardOk = cardFor(settings, b.currency, b.residence);
-  const methods = (Object.keys(PAYMENT_METHODS) as PaymentMethodId[]).filter((k) => (abroad ? PAYMENT_METHODS[k].abroad : PAYMENT_METHODS[k].home) && (k !== "card" || cardOk));
+  // This older pay-after page handles card (Modem Pay) and the ways staff check by hand; the newer mobile money
+  // wallets are only offered at the pay-first payment step.
+  const methods = (Object.keys(PAYMENT_METHODS) as PaymentMethodId[]).filter(
+    (k) => (abroad ? PAYMENT_METHODS[k].abroad : PAYMENT_METHODS[k].home) && (k === "card" ? cardOk : (MANUAL_METHOD_IDS as readonly string[]).includes(k)),
+  );
   const active = tab ?? (methods.includes(b.payMethod as PaymentMethodId) ? (b.payMethod as PaymentMethodId) : methods[0]!);
   const amount = money(b.total, b.currency as never, { decimals: b.currency !== "GMD" });
   const waveNumber = settings?.wave_number || "+220 83 379 6680";

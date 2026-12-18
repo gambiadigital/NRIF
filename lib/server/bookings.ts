@@ -5,7 +5,7 @@ import { q, one, log } from "./db";
 import { HttpError } from "./http";
 import { queueForBooking, sendSoon } from "./messages";
 import { orderFor, PhoneIn } from "./orders";
-import { CURRENCIES } from "@/lib/data";
+import { CURRENCIES, PAYMENT_METHODS, type PaymentMethodId } from "@/lib/data";
 import { raceDayAge } from "@/lib/format";
 import { WAIVER } from "@/lib/content";
 
@@ -46,7 +46,7 @@ export const BookingIn = z.object({
   // currency, the entries, the donation and the payment all come from the order; the browser's copies are ignored.
   order: z.object({ id: z.string().max(40), token: z.string().min(16).max(64) }, { message: "Pay first, then fill in your details" }),
   donation: z.number().min(0).max(1_000_000).default(0),
-  payMethod: z.enum(["wave", "yonna", "ecobank", "remit", "card"]).optional(),
+  payMethod: z.string().max(20).optional(),
   source: z.string().max(40).default("direct"),
   referral: z.string().max(20).default(""),
 });
@@ -201,13 +201,13 @@ export async function createBooking(input: BookingInput) {
   await q("update card_payments set booking_id = $2 where pay_order = $1 and booking_id is null", [o.id, bookingId]);
   await log(
     "booking",
-    `${reference} registered: ${people.length} ${people.length === 1 ? "entry" : "entries"}, ${o.currency} ${Number(o.total)} ${o.status === "paid" ? "paid by card" : `by ${o.method}, their reference ${o.payer_reference}`}.`,
+    `${reference} registered: ${people.length} ${people.length === 1 ? "entry" : "entries"}, ${o.currency} ${Number(o.total)} ${o.status === "paid" ? `paid by ${PAYMENT_METHODS[o.method as PaymentMethodId]?.name ?? o.method} through Modem Pay` : `by ${o.method}, their reference ${o.payer_reference}`}.`,
     { bookingId },
   );
 
   if (o.status === "paid") {
     const receipt = await one<{ receipt_id: string | null }>("select receipt_id from card_payments where pay_order = $1 and status = 'paid' order by checked_at desc nulls last limit 1", [o.id]);
-    await confirmBooking(bookingId, receipt?.receipt_id ?? null, "Card (Modem Pay)", true);
+    await confirmBooking(bookingId, receipt?.receipt_id ?? null, `${PAYMENT_METHODS[o.method as PaymentMethodId]?.short ?? "Card"} (Modem Pay)`, true);
     return { reference, key: accessKey, total: Number(o.total), currency: o.currency, paid: true };
   }
   await queueForBooking(bookingId, "received").catch((e) => console.error("queue received", e));

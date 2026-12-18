@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle, BellRinging, ArrowCounterClockwise, GearSix, PersonSimpleRun, Receipt, UserCircle, Robot, ClockCounterClockwise, CircleNotch, SignIn, WarningCircle, type Icon } from "@phosphor-icons/react";
+import { CheckCircle, BellRinging, ArrowCounterClockwise, GearSix, PersonSimpleRun, Receipt, UserCircle, Robot, ClockCounterClockwise, CircleNotch, SignIn, WarningCircle, HandHeart, type Icon } from "@phosphor-icons/react";
 import { AdminTitle, Empty, SearchBox, Toolbar } from "@/components/admin/Shell";
 import { Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ const ACTIONS = [
   { value: "release", label: "Releases" },
   { value: "settings", label: "Settings, events, team" },
   { value: "virtual", label: "Virtual run reviews" },
-  { value: "payments", label: "Card and Wave" },
+  { value: "payments", label: "Modem Pay and gifts" },
   { value: "bookings", label: "Bookings and sign-ins" },
 ];
 
@@ -40,7 +40,8 @@ const KIND: Record<string, { icon: Icon; tone: string; label: string }> = {
   team: { icon: GearSix, tone: "bg-sand text-navy", label: "Team codes" },
   template: { icon: GearSix, tone: "bg-sand text-navy", label: "Emails" },
   virtual: { icon: PersonSimpleRun, tone: "bg-cobalt-50 text-cobalt", label: "Virtual run" },
-  card: { icon: Receipt, tone: "bg-sand text-navy", label: "Card" },
+  card: { icon: Receipt, tone: "bg-sand text-navy", label: "Modem Pay" },
+  gift: { icon: HandHeart, tone: "bg-forest-50 text-forest", label: "Gift" },
   wave: { icon: Receipt, tone: "bg-sand text-navy", label: "Wave" },
   signin: { icon: SignIn, tone: "bg-sand text-navy", label: "Sign-in" },
   stuck: { icon: WarningCircle, tone: "bg-ember-50 text-ember", label: "Stuck after paying" },

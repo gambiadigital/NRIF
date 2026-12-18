@@ -188,15 +188,30 @@ export const CITIES = [
 
 export const BANJUL = { lat: 13.45, lng: -16.58 };
 
+/*
+ * Every way to pay, in the order people see them (NRIF, 2026-12-05: card first, then Wave, then Yonna). Since
+ * 2026-12-18 card and every mobile money wallet go through Modem Pay and are confirmed automatically (wallet: Modem
+ * Pay's network name). Which of them are switched on comes from the server (modem_methods in /api/settings/public);
+ * Wave and Yonna fall back to paying NRIF's own number and giving the reference if Modem Pay is off. Ecobank and
+ * Remitly/ACE are always checked by staff. "more" marks the wallets shown together under "Other mobile money".
+ */
 export const PAYMENT_METHODS = {
-  // Listed in this order wherever people pay (NRIF, 2026-12-05): card first, then Wave, then Yonna.
-  card: { id: "card", name: "Visa or Mastercard", note: "Debit or credit card, paid securely through Modem Pay", home: true, abroad: true },
-  wave: { id: "wave", name: "Wave", note: "Pay in the Wave app", home: true, abroad: false },
-  yonna: { id: "yonna", name: "Yonna", note: "Yonna Islamic Microfinance", home: true, abroad: false },
-  ecobank: { id: "ecobank", name: "Ecobank", note: "Bank transfer or scan with your banking app", home: true, abroad: true },
-  remit: { id: "remit", name: "Remitly or ACE", note: "Send to NRIF's Yonna or Wave number", home: false, abroad: true },
-};
+  card: { id: "card", name: "Visa or Mastercard", short: "Card", note: "Debit or credit card, paid securely through Modem Pay", home: true, abroad: true, wallet: null, more: false },
+  wave: { id: "wave", name: "Wave", short: "Wave", note: "Pay in the Wave app", home: true, abroad: false, wallet: "wave", more: false },
+  yonna: { id: "yonna", name: "Yonna", short: "Yonna", note: "Yonna Islamic Microfinance wallet", home: true, abroad: false, wallet: "yonna", more: false },
+  afrimoney: { id: "afrimoney", name: "AfriMoney", short: "AfriMoney", note: "Africell mobile money", home: true, abroad: false, wallet: "afrimoney", more: true },
+  qmoney: { id: "qmoney", name: "QMoney", short: "QMoney", note: "QCell mobile money", home: true, abroad: false, wallet: "qmoney", more: true },
+  aps: { id: "aps", name: "APS Wallet", short: "APS", note: "APS mobile wallet", home: true, abroad: false, wallet: "aps", more: true },
+  nafa: { id: "nafa", name: "MyNafa", short: "MyNafa", note: "MyNafa wallet", home: true, abroad: false, wallet: "nafa", more: true },
+  ecobank: { id: "ecobank", name: "Ecobank", short: "Ecobank", note: "Bank transfer or scan with your banking app", home: true, abroad: true, wallet: null, more: false },
+  remit: { id: "remit", name: "Remitly or ACE", short: "Remitly/ACE", note: "Send to NRIF's Yonna or Wave number", home: false, abroad: true, wallet: null, more: false },
+} as const;
 export type PaymentMethodId = keyof typeof PAYMENT_METHODS;
+export const PAYMENT_METHOD_IDS = Object.keys(PAYMENT_METHODS) as [PaymentMethodId, ...PaymentMethodId[]];
+/** The ways that go through Modem Pay when it is on (card and the wallets). */
+export const MODEM_METHOD_IDS = ["card", "wave", "yonna", "afrimoney", "qmoney", "aps", "nafa"] as const satisfies readonly PaymentMethodId[];
+/** The ways NRIF's staff check by hand: the payer pays NRIF's own account and gives the reference. */
+export const MANUAL_METHOD_IDS = ["wave", "yonna", "ecobank", "remit"] as const satisfies readonly PaymentMethodId[];
 
 export const SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
 export const RELATIONSHIPS = ["Brother", "Sister", "Mother", "Father", "Husband", "Wife", "Son", "Daughter", "Friend", "Colleague", "Other"];
@@ -222,11 +237,11 @@ export const FAQS = [
   },
   {
     q: "Which payment methods can I use?",
-    a: "You pay first. Choose your entries, pay with Wave, Yonna, Ecobank or a Visa or Mastercard card (from abroad: Remitly or ACE, or a transfer to NRIF's Ecobank account), then type the reference from your payment receipt and add everyone's names. NRIF checks the payment and emails your bib numbers, usually within a working day. A card payment is confirmed straight away.",
+    a: "You pay first. Choose your entries, then pay by Visa or Mastercard card or mobile money (Wave, Yonna, AfriMoney, QMoney, APS or MyNafa) through Modem Pay, NRIF's payment provider. Card and mobile money are confirmed at once: add everyone's names and your bib numbers come straight away, on screen and by email. From abroad you can pay by card, or by Remitly, ACE or a transfer to NRIF's Ecobank account: then you type the reference from your receipt and NRIF checks the payment, usually within a working day.",
   },
   {
     q: "When do I get my bib number?",
-    a: "As soon as NRIF confirms your payment. You see it on screen, and we email it to you. The bib on screen is only a picture: the bib you are given will look different, and NRIF does not print names on bibs.",
+    a: "Paid by card or mobile money: the moment you finish registering. Paid by bank transfer, Remitly or ACE: as soon as NRIF finds your payment. You see it on screen, and we email it to you. The bib on screen is only a picture: the bib you are given will look different, and NRIF does not print names on bibs.",
   },
   {
     q: "What time does it start?",

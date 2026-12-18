@@ -102,7 +102,10 @@ export function useLiveEvents() {
   return EVENTS;
 }
 
-export type PublicSettings = Record<string, string> & { wave_link: string; wave_checkout: boolean; card_checkout: boolean; card_currencies: string };
+export type PublicSettings = Record<string, string> & { wave_link: string; wave_checkout: boolean; card_checkout: boolean; card_currencies: string; modem_methods: string };
+
+/** Whether a way to pay goes through Modem Pay right now (confirmed automatically): card and the mobile money wallets. */
+export const viaModem = (s: PublicSettings | null | undefined, method: string) => !!s && (s.modem_methods ?? "").split(",").includes(method);
 
 /**
  * Card is offered when the gateway is set up and takes this booking's currency, or, for people abroad, when it takes

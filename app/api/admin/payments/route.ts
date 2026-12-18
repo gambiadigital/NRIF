@@ -1,5 +1,6 @@
 import { q } from "@/lib/server/db";
 import { json, requireAdmin, route } from "@/lib/server/http";
+import { siteUrl } from "@/lib/server/messages";
 
 /*
  * The payments screen: every booking that is waiting for money, has been confirmed, or was released, with what staff
@@ -31,12 +32,19 @@ export const GET = route(async () => {
     ),
     // Pay first: money claimed or paid by someone who has not filled in their names yet. No booking, so nothing to
     // confirm; listed so staff know the payment is there, with the number they paid from to reach them.
-    q(
-      `select id, reference, total::float as total, currency, method, payer_reference, payer_from, status, claimed_at, paid_at, created_at,
-              array_length(events, 1) as entries
+    q<{ id: string; token: string }>(
+      `select id, token, reference, total::float as total, currency, method, payer_reference, payer_from, status, claimed_at, paid_at, created_at,
+              array_length(events, 1) as entries,
+              (select a.text from activity a where a.kind = 'stuck' and a.text like orders.reference || ':%' order by a.at desc limit 1) as stuck
          from orders where status in ('claimed', 'paid') and booking_id is null
         order by coalesce(claimed_at, paid_at, created_at) desc limit 200`,
     ),
   ]);
-  return json({ bookings, methods, unfinished });
+  // The payer's own "finish later" link, so staff can send it to someone who paid and got stuck. The token stays here.
+  const site = siteUrl();
+  return json({
+    bookings,
+    methods,
+    unfinished: unfinished.map(({ token: t, ...u }) => ({ ...u, link: `${site}/register/payment?order=${u.id}&t=${encodeURIComponent(t)}` })),
+  });
 });

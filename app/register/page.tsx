@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { House, GlobeHemisphereWest, MapPin, Check, Clock, UsersThree, Minus, Plus, CheckCircle, ArrowRight } from "@phosphor-icons/react";
-import { CITIES, CURRENCIES, RUN, type RaceEvent } from "@/lib/data";
+import { CITIES, CURRENCIES, RUN, type RaceEvent, PAYMENT_METHODS } from "@/lib/data";
 import { useLiveEvents } from "@/lib/client";
 import { useBooking, entryPrice, fmt, lead, total } from "@/lib/store";
 import { isoForCity } from "@/lib/format";
@@ -184,7 +184,7 @@ function Paid() {
       <StepTitle eyebrow={`${RUN.name} ${RUN.edition}`} title="Your entries are paid for" sub="To change them now, contact NRIF with your reference. Carry on to add everyone's names and details." />
       <SectionCard>
         <p className="flex items-center gap-2 font-semibold text-forest">
-          <CheckCircle weight="fill" className="size-5" /> {b.order!.status === "paid" ? "Paid by card" : "Payment sent"} · <span className="font-mono">{b.order!.reference}</span>
+          <CheckCircle weight="fill" className="size-5" /> {b.order!.status === "paid" ? `Paid by ${b.order!.method === "card" ? "card" : (PAYMENT_METHODS[b.order!.method as keyof typeof PAYMENT_METHODS]?.name ?? "card")}` : "Payment sent"} · <span className="font-mono">{b.order!.reference}</span>
         </p>
         <ul className="mt-4 divide-y divide-line">
           {[...counts].map(([id, n]) => (

@@ -19,6 +19,7 @@ import {
   SignOut,
   ClockCounterClockwise,
   MagnifyingGlass,
+  HandHeart,
 } from "@phosphor-icons/react";
 import { NrifLockup } from "@/components/brand";
 import { api } from "@/lib/client";
@@ -31,6 +32,7 @@ export type Me = { name: string; email: string; role: string; badges: { payments
 const NAV = [
   { href: "/admin", label: "Overview", icon: SquaresFour },
   { href: "/admin/payments", label: "Payments", icon: ArrowsLeftRight, badge: "payments" as const },
+  { href: "/admin/donations", label: "Gifts", icon: HandHeart },
   { href: "/admin/entries", label: "Entries", icon: UsersThree },
   { href: "/admin/virtual", label: "Virtual runs", icon: PersonSimpleRun, badge: "virtual" as const },
   { href: "/admin/events", label: "Events and bibs", icon: Hash },

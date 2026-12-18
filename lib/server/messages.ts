@@ -7,7 +7,7 @@ import { PAYMENT_METHODS } from "@/lib/data";
 
 const METHOD_NAMES: Record<string, string> = Object.fromEntries(Object.values(PAYMENT_METHODS).map((m) => [m.id, m.name]));
 import { emailFooter, render, subjectFor } from "@/lib/messages";
-import { emailHtml, type EmailData, type EmailPerson } from "./emailHtml";
+import { carriesGive, emailHtml, giveText, type EmailData, type EmailPerson } from "./emailHtml";
 
 /*
  * Emails go through an outbox table. Rendering and queueing always happen; sending happens once a way to send is
@@ -38,23 +38,43 @@ export function e164(iso: string, digits: string) {
   return `${dial}${digits}`;
 }
 
+/**
+ * Each runner's own page (Back my run), by participant: made on first need, and only for a paid booking. A problem here
+ * never stops an email: it goes without the links.
+ */
+async function givePages(bookingId: string) {
+  try {
+    // Imported when needed: fundraising imports orders, which imports this file.
+    const { ensureFundraisers } = await import("./fundraising");
+    await ensureFundraisers(bookingId);
+    const rows = await q<{ participant_id: string; slug: string }>("select participant_id, slug from fundraisers where booking_id = $1", [bookingId]);
+    return new Map(rows.map((r) => [r.participant_id, `${siteUrl()}/give/${r.slug}`]));
+  } catch (e) {
+    console.error("give pages", e);
+    return new Map<string, string>();
+  }
+}
+
 export async function varsFor(bookingId: string) {
-  const b = await one<{ reference: string; access_key: string; currency: string; total: string; hold_until: string; phone_iso: string; phone: string; email: string; payer_reference: string | null; pay_method: string }>(
-    "select reference, access_key, currency, total, hold_until, phone_iso, phone, email, payer_reference, pay_method from bookings where id = $1",
+  const b = await one<{ reference: string; access_key: string; currency: string; total: string; hold_until: string; phone_iso: string; phone: string; email: string; payer_reference: string | null; pay_method: string; status: string }>(
+    "select reference, access_key, currency, total, hold_until, phone_iso, phone, email, payer_reference, pay_method, status from bookings where id = $1",
     [bookingId],
   );
   if (!b) return null;
-  const people = await q<{ full_name: string; bib: string | null; name: string; start_time: string; kind: string }>(
-    "select p.full_name, p.bib, e.name, e.start_time, e.kind from participants p join events e on e.id = p.event_id where p.booking_id = $1 order by p.position",
-    [bookingId],
-  );
+  const [people, pages] = await Promise.all([
+    q<{ id: string; full_name: string; bib: string | null; name: string; start_time: string; kind: string }>(
+      "select p.id, p.full_name, p.bib, e.name, e.start_time, e.kind from participants p join events e on e.id = p.event_id where p.booking_id = $1 order by p.position",
+      [bookingId],
+    ),
+    b.status === "paid" ? givePages(bookingId) : Promise.resolve(new Map<string, string>()),
+  ]);
   const lead = people[0];
   const hold = new Date(b.hold_until).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   const url = shortLink(b.reference, b.access_key);
   return {
     b,
     url,
-    people: people.map((p): EmailPerson => ({ name: p.full_name, bib: p.bib, event: p.name, kind: p.kind, start: p.start_time })),
+    people: people.map((p): EmailPerson => ({ name: p.full_name, bib: p.bib, event: p.name, kind: p.kind, start: p.start_time, ...(pages.has(p.id) ? { give: pages.get(p.id)! } : {}) })),
     vars: {
       first: lead?.full_name.split(/\s+/)[0] ?? "runner",
       event: lead?.name ?? "",
@@ -82,8 +102,14 @@ export async function queueForBooking(bookingId: string, templateId: string) {
     ctx.b.email,
     templateId,
     subjectFor(templateId, ctx.vars),
-    `${text}\n\n${emailFooter(ctx.vars.link!)}`,
+    plainText(templateId, text, ctx.people, ctx.vars.link!),
   ]);
+}
+
+/** The plain-text email: the template's words, the "Back my run" lines where the template carries them, the footer. */
+function plainText(templateId: string, words: string, people: EmailPerson[], link: string) {
+  const give = carriesGive(templateId) ? giveText(people) : "";
+  return `${words}\n\n${give ? `${give}\n\n` : ""}${emailFooter(link)}`;
 }
 
 type Smtp = { url: string; from: string };
@@ -126,7 +152,7 @@ export async function composeForBooking(bookingId: string, templateId: string, c
   const words = render(t.body, ctx.vars);
   return {
     subject: subjectFor(templateId, ctx.vars),
-    text: `${words}\n\n${emailFooter(ctx.vars.link!)}`,
+    text: plainText(templateId, words, ctx.people, ctx.vars.link!),
     html: emailHtml({ templateId, text: words, vars: ctx.vars, people: ctx.people, link: ctx.url, site: siteUrl(), contact: contact ?? (await contactDetails()) }),
   };
 }
@@ -136,7 +162,7 @@ export async function composeSample(templateId: string, body: string, vars: Reco
   const words = render(body, vars);
   return {
     subject: subjectFor(templateId, vars),
-    text: `${words}\n\n${emailFooter(link.replace(/^https?:\/\//, ""))}`,
+    text: plainText(templateId, words, people, link.replace(/^https?:\/\//, "")),
     html: emailHtml({ templateId, text: words, vars, people, link, site: siteUrl(), contact: await contactDetails() }),
   };
 }
@@ -199,8 +225,8 @@ export async function emailError() {
  */
 export async function flushOutbox(limit = 25, bookingId?: string) {
   if (!providers().email) return { sent: 0 };
-  const rows = await q<{ id: number; booking_id: string | null; template: string; to_addr: string; subject: string | null; body: string }>(
-    `select id, booking_id, template, to_addr, subject, body from messages
+  const rows = await q<{ id: number; booking_id: string | null; template: string; to_addr: string; subject: string | null; body: string; html: string | null }>(
+    `select id, booking_id, template, to_addr, subject, body, html from messages
       where status = 'queued' and channel = 'email'
       order by (booking_id is not distinct from $2::uuid) desc, id limit $1`,
     [limit, bookingId ?? null],
@@ -213,7 +239,10 @@ export async function flushOutbox(limit = 25, bookingId?: string) {
   for (const [i, m] of rows.entries()) {
     if (i > 0) await new Promise((r) => setTimeout(r, 550));
     try {
-      const mail = (m.booking_id ? await composeForBooking(m.booking_id, m.template, contact) : null) ?? { subject: m.subject ?? "Run for Independence", text: m.body, html: plainHtml(m.body, contact) };
+      // A gift's emails keep their own designed HTML; a booking's are built fresh from its template.
+      const mail = m.html
+        ? { subject: m.subject ?? "Run for Independence", text: m.body, html: m.html }
+        : ((m.booking_id ? await composeForBooking(m.booking_id, m.template, contact) : null) ?? { subject: m.subject ?? "Run for Independence", text: m.body, html: plainHtml(m.body, contact) });
       await sendEmail(m.to_addr, mail, replyTo);
       // Keep what actually went out, so the outbox shows the real subject and words.
       await q("update messages set status = 'sent', sent_at = now(), error = null, subject = $2, body = $3 where id = $1", [m.id, mail.subject, mail.text]);

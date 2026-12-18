@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ArrowRight, EnvelopeSimple, ArrowsLeftRight, MapPin, CheckCircle, UserSwitch, SignOut, HourglassMedium } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/site/Header";
 import { Bib, BibNote } from "@/components/Bib";
+import { BackMyRun } from "@/components/give/BackMyRun";
 import { FlagBars } from "@/components/brand";
 import { Countdown } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
@@ -292,6 +293,9 @@ function Dashboard({ b, reload }: { b: ClientBooking; reload: () => Promise<void
           ))}
         </div>
       )}
+
+      {/* The session holds this booking (also after switching), so the runner pages follow it. */}
+      {b.status === "paid" && <BackMyRun key={b.reference} refCode={null} accessKey={null} className="mt-6" />}
 
       <Tabs.Root value={tab} onValueChange={setTab} className="mt-8">
         <Tabs.List className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line">

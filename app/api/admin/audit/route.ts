@@ -11,7 +11,7 @@ const KINDS: Record<string, string[]> = {
   settings: ["admin", "settings", "event", "team", "template"],
   virtual: ["virtual"],
   bookings: ["booking", "claim", "stuck", "paylink", "transfer", "signin"],
-  payments: ["card", "wave", "receipt", "note", "pledge"],
+  payments: ["card", "wave", "receipt", "note", "pledge", "gift"],
 };
 
 /*

@@ -333,3 +333,70 @@ alter table bookings add column if not exists payer_reference text;
 -- A card payment can now belong to an order that has no booking yet.
 alter table card_payments add column if not exists pay_order uuid references orders(id);
 alter table card_payments alter column booking_id drop not null;
+
+-- Modem Pay takes mobile money as well as cards (NRIF, 2026-12-18): cards and every wallet (Wave, Yonna, AfriMoney,
+-- QMoney, APS, MyNafa) go through it, and each checkout row says which method it was opened for (then the one used).
+-- They are confirmed automatically; only bank transfers and Remitly/ACE still wait for staff.
+alter table card_payments add column if not exists method text not null default 'card';
+
+-- Back a runner (NRIF, 2026-12-18). Every registered runner gets a page of their own (/give/<slug>) to share with
+-- friends and family, who donate to NRIF's Endowment Fund through them. One page per participant, made the first
+-- time it is needed (so runners registered before this have one too).
+create table if not exists fundraisers (
+  id             uuid primary key default gen_random_uuid(),
+  participant_id uuid not null unique references participants(id) on delete cascade,
+  booking_id     uuid not null references bookings(id) on delete cascade,
+  slug           text not null unique,
+  message        text,
+  created_at     timestamptz not null default now()
+);
+create index if not exists fundraisers_booking_idx on fundraisers (booking_id);
+
+-- A gift through a runner's page (fundraiser_id) or straight to the fund (null). Paid through Modem Pay only, so it is
+-- confirmed automatically. amount/currency is what was charged (dalasi); quoted_* is what the donor chose, if they
+-- gave in pounds, dollars, euros or kronor by card.
+create table if not exists donations (
+  id              uuid primary key default gen_random_uuid(),
+  reference       text not null unique,
+  token           text not null,
+  fundraiser_id   uuid references fundraisers(id) on delete set null,
+  amount          numeric(12,2) not null check (amount > 0),
+  currency        text not null default 'GMD',
+  quoted_amount   numeric(12,2),
+  quoted_currency text,
+  method          text not null,
+  payer_from      text,
+  donor_name      text,
+  donor_email     text,
+  message         text,
+  anonymous       boolean not null default false,
+  status          text not null default 'open' check (status in ('open', 'paid', 'cancelled')),
+  created_at      timestamptz not null default now(),
+  paid_at         timestamptz,
+  thanked_at      timestamptz
+);
+create index if not exists donations_fundraiser_idx on donations (fundraiser_id, status, paid_at desc);
+create index if not exists donations_status_idx on donations (status, created_at desc);
+
+-- A Modem Pay checkout can pay a donation instead of an entry.
+alter table card_payments add column if not exists donation_id uuid references donations(id);
+create index if not exists card_payments_donation_idx on card_payments (donation_id) where donation_id is not null;
+
+-- Shares and visits on a runner's page: the "share with 10 people" goal counts the people who opened the link
+-- (one per browser) and the times the runner shared it.
+create table if not exists fundraiser_hits (
+  id            bigserial primary key,
+  fundraiser_id uuid not null references fundraisers(id) on delete cascade,
+  kind          text not null check (kind in ('visit', 'share')),
+  channel       text,
+  visitor       text,
+  at            timestamptz not null default now()
+);
+create unique index if not exists fundraiser_hits_visit_idx on fundraiser_hits (fundraiser_id, visitor) where kind = 'visit';
+create index if not exists fundraiser_hits_idx on fundraiser_hits (fundraiser_id, kind);
+
+-- One nudge per booking when its runners have shared with fewer than 10 people a couple of days after registering.
+alter table bookings add column if not exists share_nudged_at timestamptz;
+
+-- An email with no booking template behind it (a gift receipt, the "someone backed you" note) keeps its designed HTML.
+alter table messages add column if not exists html text;

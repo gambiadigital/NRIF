@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
@@ -11,7 +11,7 @@ import { useBookingData } from "@/lib/booking-client";
 import { EntryGate } from "@/components/EntryGate";
 import { Bib, BibNote } from "@/components/Bib";
 import { Button } from "@/components/ui/button";
-import { ShareCard, ShareSheet } from "@/components/ShareCard";
+import { BackMyRun } from "@/components/give/BackMyRun";
 import { Tilt } from "@/components/ui/motion";
 import { celebrate, downloadIcs } from "@/lib/celebrate";
 import { cn } from "@/lib/cn";
@@ -33,7 +33,6 @@ function Confirmation() {
   const key = sp.get("k");
   const router = useRouter();
   const { data: b, error, loading } = useBookingData(ref, key);
-  const [share, setShare] = useState(false);
   const virtualOnly = !!b && b.participants.every((p) => eventById(p.eventId).kind === "virtual");
 
   useEffect(() => {
@@ -93,9 +92,13 @@ function Confirmation() {
 
           <BibNote className="mt-8" />
 
+          <div id="back-my-run" className="mt-10 w-full max-w-xl scroll-mt-[calc(var(--header-h)+1rem)] text-left">
+            <BackMyRun refCode={ref} accessKey={key} />
+          </div>
+
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.6 }} className="mt-8 grid grid-cols-1 w-full max-w-xl gap-3 sm:grid-cols-2">
-            <Button size="lg" icon={<ShareNetwork weight="bold" className="size-5" />} onClick={() => setShare(true)}>
-              Share my run
+            <Button size="lg" icon={<ShareNetwork weight="bold" className="size-5" />} onClick={() => document.getElementById("back-my-run")?.scrollIntoView({ behavior: "smooth" })}>
+              Share my page
             </Button>
             <Button
               variant="outline"
@@ -135,20 +138,12 @@ function Confirmation() {
         </div>
 
         <motion.aside initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.2, duration: 0.8, ease: EASE }} className="space-y-4 lg:pt-24">
-          <div className="rounded-[1.75rem] border border-line bg-white p-4 shadow-card">
-            <ShareCard distance={ev.distance} name={lead.fullName.split(" ")[0]!} bib={leadBib} />
-            <div className="flex items-center justify-between px-1 pt-4">
-              <span className="text-sm text-muted">Your share card</span>
-              <button onClick={() => setShare(true)} className="-my-2 rounded-full px-3 py-2 text-sm font-semibold text-forest hover:bg-forest-50">
-                Share
-              </button>
-            </div>
-          </div>
           <div className="rounded-[1.75rem] border border-line bg-white p-6">
             <p className="font-label text-muted">What happens next</p>
             <ol className="mt-4 space-y-4">
               {[
                 { t: "Now", s: "Your bibs are here and in My entry", done: true },
+                { t: "This week", s: "Share your page with at least 10 people", done: false },
                 { t: "Before race day", s: "We tell you where and when to collect your bib", done: false },
                 { t: "Sat 23 Jan", s: "Reminder: 7 days to go", done: false },
                 { t: `Sat 30 Jan, ${RUN.gatesOpen}`, s: "Gates open at Independence Stadium", done: false },
@@ -166,7 +161,6 @@ function Confirmation() {
           </div>
         </motion.aside>
       </div>
-      <ShareSheet open={share} onOpenChange={setShare} distance={ev.distance} name={lead.fullName.split(" ")[0]!} bib={leadBib} />
     </div>
   );
 }
