@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle, BellRinging, ArrowCounterClockwise, GearSix, PersonSimpleRun, Receipt, UserCircle, Robot, ClockCounterClockwise, CircleNotch, SignIn, type Icon } from "@phosphor-icons/react";
+import { CheckCircle, BellRinging, ArrowCounterClockwise, GearSix, PersonSimpleRun, Receipt, UserCircle, Robot, ClockCounterClockwise, CircleNotch, SignIn, WarningCircle, type Icon } from "@phosphor-icons/react";
 import { AdminTitle, Empty, SearchBox, Toolbar } from "@/components/admin/Shell";
 import { Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ const KIND: Record<string, { icon: Icon; tone: string; label: string }> = {
   card: { icon: Receipt, tone: "bg-sand text-navy", label: "Card" },
   wave: { icon: Receipt, tone: "bg-sand text-navy", label: "Wave" },
   signin: { icon: SignIn, tone: "bg-sand text-navy", label: "Sign-in" },
+  stuck: { icon: WarningCircle, tone: "bg-ember-50 text-ember", label: "Stuck after paying" },
 };
 const kindOf = (k: string) => KIND[k] ?? { icon: ClockCounterClockwise, tone: "bg-sand text-navy", label: k.charAt(0).toUpperCase() + k.slice(1) };
 

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { PencilSimple, ShieldCheck, UserPlus, UsersThree, Check, Trash, WarningCircle, Student, Buildings, Trophy } from "@phosphor-icons/react";
 import { EVENTS, RELATIONSHIPS, eventById, type Residence } from "@/lib/data";
 import { api } from "@/lib/client";
-import { useBooking, lead, newParticipant, entryPrice, fmt, type Participant } from "@/lib/store";
+import { useBooking, lead, newParticipant, entryPrice, fmt, type Participant, type Phone } from "@/lib/store";
 import { raceDayAge, initials } from "@/lib/format";
 import { Field, TextInput, DateField, Select, Badge, PhoneField, RadioDot } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,11 @@ export default function Participants() {
     <div>
       <StepTitle
         title="Who is running?"
-        sub={b.participants.length === 1 ? "Your entry is paid for. Check your name and date of birth." : `You paid for ${b.participants.length} entries. Add a name and date of birth for each person.`}
+        sub={
+          b.participants.length === 1
+            ? "Your entry is paid for. Check the runner's name and date of birth. Paid for your child? Tap the pencil and put in their details."
+            : `You paid for ${b.participants.length} entries. Add a name and date of birth for each person.`
+        }
       />
 
       <ul className="space-y-3">
@@ -168,6 +172,11 @@ export default function Participants() {
         isNew={isNew}
         locked={!!b.order}
         leadName={me.fullName}
+        leadGuardian={(() => {
+          const a = raceDayAge(me.dob);
+          return a !== null && a < 18 && !me.guardianIsLead ? me.guardian.name : null;
+        })()}
+        contactPhone={b.contact.phone}
         residence={b.residence}
         onClose={() => setEditing(null)}
         onSave={(p) => {
@@ -189,11 +198,17 @@ function ParticipantEditor({
   isNew,
   locked,
   leadName,
+  leadGuardian,
+  contactPhone,
   residence,
   onClose,
   onSave,
   onRemove,
 }: {
+  /** When the first runner is under 18: their parent or guardian, whom the other under 18s can share. */
+  leadGuardian: string | null;
+  /** The phone given on the details step, offered for a parent who changes the entry to their child. */
+  contactPhone: Phone;
   value: Participant | null;
   isNew: boolean;
   /** The entries are paid for: the event cannot change and nobody can be removed. */
@@ -212,11 +227,22 @@ function ParticipantEditor({
   const ev = eventById(p.eventId);
   const tooYoung = age !== null && age < ev.minAge;
   const first = p.fullName.split(" ")[0] || "They";
-  const set = (x: Partial<Participant>) => setP({ ...p, ...x });
+  const set = (x: Partial<Participant>) => {
+    let next = { ...p, ...x };
+    // The first runner turned into a child (a parent paying for their son or daughter): the person whose details were
+    // on the previous step becomes the guardian, so the name and phone are already filled in.
+    const a = raceDayAge(next.dob);
+    if (next.isLead && a !== null && a < 18 && next.guardianIsLead) {
+      const parent = leadName.trim() && leadName.trim() !== next.fullName.trim() ? leadName.trim() : "";
+      next = { ...next, guardianIsLead: false, guardian: { ...next.guardian, name: next.guardian.name || parent, phone: next.guardian.phone.digits ? next.guardian.phone : contactPhone } };
+    }
+    setP(next);
+  };
+  const ownGuardian = !p.guardianIsLead || (p.isLead && minor);
   const errs = {
     name: !p.fullName.trim() && "Enter their full name",
     dob: (!p.dob || age === null) && "Enter a date of birth",
-    guardian: minor && !p.guardianIsLead && (!p.guardian.name.trim() || p.guardian.phone.digits.length < 7) && "Add the guardian's name and phone",
+    guardian: minor && ownGuardian && (p.guardian.name.trim().length < 2 || p.guardian.phone.digits.length < 7) && "Add the parent or guardian's name and phone",
   };
   const ok = !tooYoung && Object.values(errs).every((e) => !e);
 
@@ -285,8 +311,9 @@ function ParticipantEditor({
                 <ShieldCheck weight="fill" className="size-5" /> Parent or guardian
               </p>
               <p className="mt-1 text-sm text-muted">
-                {first} is under 18, so a guardian accepts the waiver for them at the next step.
+                {first} is under 18, so a parent or guardian accepts the waiver for them at the next step.
               </p>
+              {!p.isLead && (
               <div className="mt-3 grid gap-2">
                 {[true, false].map((isLead) => (
                   <button
@@ -295,21 +322,22 @@ function ParticipantEditor({
                     className={cn("flex items-center gap-3 rounded-xl border bg-white p-3 text-left text-sm transition-colors", p.guardianIsLead === isLead ? "border-forest" : "border-line")}
                   >
                     <RadioDot checked={p.guardianIsLead === isLead} />
-                    <span className="font-semibold text-navy">{isLead ? `${leadName || "Me"} (you)` : "Someone else"}</span>
+                    <span className="font-semibold text-navy">{isLead ? (leadGuardian ? `${leadGuardian} (same as ${leadName.split(" ")[0] || "the first runner"})` : `${leadName || "Me"} (you)`) : "Someone else"}</span>
                   </button>
                 ))}
               </div>
+              )}
               <AnimatePresence initial={false}>
-                {!p.guardianIsLead && (
+                {ownGuardian && (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                     <div className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-2">
-                      <Field label="Guardian's name" required>
+                      <Field label="Parent or guardian's name" required>
                         <TextInput value={p.guardian.name} onChange={(e) => set({ guardian: { ...p.guardian, name: e.target.value } })} />
                       </Field>
                       <Field label="Relationship">
                         <Select value={p.guardian.relation} onChange={(v) => set({ guardian: { ...p.guardian, relation: v } })} options={RELATIONSHIPS.map((r) => ({ value: r, label: r }))} />
                       </Field>
-                      <Field label="Guardian's phone" required className="sm:col-span-2" error={tried ? errs.guardian || undefined : undefined}>
+                      <Field label="Their phone" required className="sm:col-span-2" error={tried ? errs.guardian || undefined : undefined}>
                         <PhoneField value={p.guardian.phone} onChange={(v) => set({ guardian: { ...p.guardian, phone: v } })} />
                       </Field>
                     </div>

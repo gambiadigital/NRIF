@@ -6,12 +6,19 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { FileText, LockSimple, CaretRight, ArrowsLeftRight, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { useBooking, minors, saveBooking } from "@/lib/store";
-import { api } from "@/lib/client";
+import { api, ApiError } from "@/lib/client";
 import { WAIVER, POLICY } from "@/lib/content";
 import { Checkbox } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { StepFooter, StepTitle } from "@/components/register/Shell";
+
+/** Where the server says the problem is, and the way back to it. */
+const STEP_LINK: Record<string, { href: string; label: string }> = {
+  details: { href: "/register/details", label: "Go back to your details" },
+  participants: { href: "/register/participants", label: "Go back to who is running" },
+  payment: { href: "/register/payment", label: "Go back to the payment" },
+};
 
 function list(names: string[]) {
   if (names.length <= 1) return names[0] ?? "";
@@ -26,7 +33,8 @@ export default function Waiver() {
   const [doc, setDoc] = useState<"waiver" | "policy" | null>(null);
   const ok = b.consents.waiver && (kids.length === 0 || b.consents.guardian);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; step?: string } | null>(null);
+  const missing = !b.consents.waiver ? "the waiver box" : kids.length > 0 && !b.consents.guardian ? "the parent or guardian box" : null;
 
   /** Pay first, so this is the end: the registration goes in with the paid order and the person sees where it stands. */
   async function finish() {
@@ -65,7 +73,7 @@ export default function Waiver() {
       router.push(created.paid ? `/confirmation?${q}` : `/register/pending?${q}`);
     } catch (e) {
       const msg = (e as Error).message;
-      setError(msg);
+      setError({ message: msg, step: e instanceof ApiError ? e.step : undefined });
       toast.error("We could not finish your registration", { description: msg });
       setBusy(false);
     }
@@ -73,7 +81,7 @@ export default function Waiver() {
 
   return (
     <div>
-      <StepTitle title="Before you run" sub="Health, safety and how we use photos. Two boxes are required; the rest are up to you." />
+      <StepTitle title="Before you run" sub={`Health, safety and how we use photos. ${kids.length ? "Two boxes are" : "One box is"} required; the rest are up to you.`} />
 
       <div className="rounded-[1.5rem] border border-line bg-white p-5 shadow-card sm:p-6">
         <div className="flex items-start gap-4">
@@ -95,7 +103,7 @@ export default function Waiver() {
         </Checkbox>
         {kids.length > 0 && (
           <Checkbox checked={b.consents.guardian} onChange={(v) => b.setConsent("guardian", v)} tag="required" invalid={tried && !b.consents.guardian}>
-            As their guardian, I accept the waiver for {list(kids.map((k) => k.fullName.split(" ")[0]!))}
+            As their parent or guardian, I accept the waiver for {list(kids.map((k) => k.fullName.split(" ")[0]!))}
           </Checkbox>
         )}
         <Checkbox checked={b.consents.photos} onChange={(v) => b.setConsent("photos", v)} tag="optional">
@@ -126,11 +134,26 @@ export default function Waiver() {
         )}
       </AnimatePresence>
 
-      {error && (
+      {tried && missing && (
         <p className="mt-4 flex items-start gap-2 rounded-2xl bg-ember-50 p-4 text-sm font-medium text-ember-600 ring-1 ring-ember/15">
           <WarningCircle weight="fill" className="mt-0.5 size-4 shrink-0" />
-          {error}
+          Tick {missing} to finish.
         </p>
+      )}
+      {error && (
+        <div className="mt-4 rounded-2xl bg-ember-50 p-4 text-sm font-medium text-ember-600 ring-1 ring-ember/15">
+          <p className="flex items-start gap-2">
+            <WarningCircle weight="fill" className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {error.message} Your payment is safe: fix this and tap Finish again.
+            </span>
+          </p>
+          {error.step && error.step !== "waiver" && STEP_LINK[error.step] && (
+            <Button variant="outline" size="sm" className="mt-3 bg-white" onClick={() => router.push(STEP_LINK[error.step!]!.href)}>
+              {STEP_LINK[error.step]!.label}
+            </Button>
+          )}
+        </div>
       )}
 
       <StepFooter back="/register/participants">

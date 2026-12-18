@@ -34,7 +34,8 @@ export const BookingIn = z.object({
   participants: z.array(ParticipantIn).min(1).max(10, "One booking can hold up to 10 people"),
   contact: z.object({
     phone: Phone,
-    email: z.email("Enter a valid email address"),
+    // Phones often add a space after an autofilled address; it is not part of it.
+    email: z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.email("Enter a valid email address")),
     town: z.string().trim().max(80).default(""),
     emergency: z.object({ name: z.string().trim().min(2, "Enter an emergency contact").max(80), relation: z.string().max(40).default(""), phone: Phone }),
   }),
@@ -72,34 +73,55 @@ const sameEntries = (a: string[], b: string[]) => a.length === b.length && [...a
  */
 export async function createBooking(input: BookingInput) {
   const o = await orderFor(input.order.id, input.order.token);
-  if (!o) throw new HttpError(404, "We could not find your payment. Start again from the payment step.");
+  if (!o) throw new HttpError(404, "We could not find your payment. Start again from the payment step.", "payment");
   if (o.status === "used" && o.booking_id) {
     // A second tap on Finish: hand back the booking that was already made.
     const done = await one<{ reference: string; access_key: string; status: string }>("select reference, access_key, status from bookings where id = $1", [o.booking_id]);
     if (done) return { reference: done.reference, key: done.access_key, total: Number(o.total), currency: o.currency, paid: done.status === "paid" };
   }
-  if (o.status !== "claimed" && o.status !== "paid") throw new HttpError(409, o.status === "open" ? "Your card payment has not gone through yet" : "That payment can no longer be used");
+  if (o.status !== "claimed" && o.status !== "paid") throw new HttpError(409, o.status === "open" ? "Your card payment has not gone through yet" : "That payment can no longer be used", "payment");
 
   const events = await q<EventRow>("select id, name, kind, min_age, open from events");
   const byId = new Map(events.map((e) => [e.id, e]));
-  if (!sameEntries(input.participants.map((p) => p.eventId), o.events)) throw new HttpError(400, "These people do not match the entries you paid for. Go back and check each person's event.");
+  if (!sameEntries(input.participants.map((p) => p.eventId), o.events)) throw new HttpError(400, "These people do not match the entries you paid for. Go back and check each person's event.", "participants");
 
   // People abroad gave their city when choosing their entries and are not asked for a town again.
   const town = o.residence === "abroad" ? (o.city ?? "").split(",")[0]!.trim() : input.contact.town.trim();
-  if (town.length < 2) throw new HttpError(400, "Enter your town or area");
+  if (town.length < 2) throw new HttpError(400, "Enter your town or area", "details");
+
+  // A parent can pay for and register a child on their own, so the first runner may be under 18 (NRIF, 2026-12-18:
+  // families were stuck after paying). Then a parent or guardian is named for them, and any other under 18s in the
+  // booking who are "with the person booking" share that guardian.
+  const first = input.participants[0]!;
+  const firstAge = raceDayAge(first.dob);
+  const firstMinor = firstAge !== null && firstAge < 18;
+  const firstGuardian = firstMinor && !first.guardianIsLead ? first.guardian ?? null : null;
+  const named = (g: { name: string; phone: { digits: string } } | null | undefined) => !!g && g.name.trim().length >= 2 && g.phone.digits.length >= 6;
 
   let minors = 0;
   const people = input.participants.map((p, i) => {
     const ev = byId.get(p.eventId);
-    if (!ev) throw new HttpError(400, `${p.fullName}: that event is not available`);
+    if (!ev) throw new HttpError(400, `${p.fullName}: that event is not available`, "participants");
     const age = raceDayAge(p.dob);
-    if (age === null) throw new HttpError(400, `${p.fullName}: check the date of birth`);
-    if (i === 0 && age < 18) throw new HttpError(400, "The person booking must be 18 or over on race day");
-    if (age < ev.min_age) throw new HttpError(400, `${p.fullName} will be ${age} on race day. The ${ev.name} is for ${ev.min_age} and over.`);
+    if (age === null) throw new HttpError(400, `${p.fullName}: check the date of birth`, i === 0 ? "details" : "participants");
+    if (age < ev.min_age) throw new HttpError(400, `${p.fullName} will be ${age} on race day. The ${ev.name} is for ${ev.min_age} and over.`, "participants");
     const minor = age < 18;
+    let guardian: NonNullable<typeof p.guardian> | null = null;
     if (minor) {
       minors++;
-      if (!p.guardianIsLead && (!p.guardian?.name.trim() || (p.guardian?.phone.digits ?? "").length < 6)) throw new HttpError(400, `${p.fullName}: add the guardian's name and phone`);
+      // With an adult booking for them, "the person booking" is their guardian; otherwise a guardian is named.
+      const withBooker = p.guardianIsLead && i > 0 && !firstMinor;
+      if (!withBooker) {
+        guardian = p.guardianIsLead ? firstGuardian : p.guardian ?? null;
+        if (!named(guardian))
+          throw new HttpError(
+            400,
+            i === 0
+              ? `${p.fullName} will be ${age} on race day, so we need a parent or guardian's name and phone for them.`
+              : `${p.fullName} is under 18: add their parent or guardian's name and phone.`,
+            i === 0 ? "details" : "participants",
+          );
+      }
     }
     return {
       position: i,
@@ -110,18 +132,18 @@ export async function createBooking(input: BookingInput) {
       event_id: ev.id,
       shirt: null,
       bib_name: null,
-      guardian_is_lead: minor ? p.guardianIsLead : true,
-      guardian_name: minor && !p.guardianIsLead ? p.guardian?.name.trim() ?? null : null,
-      guardian_relation: minor && !p.guardianIsLead ? p.guardian?.relation ?? null : null,
-      guardian_phone: minor && !p.guardianIsLead && p.guardian ? `${p.guardian.phone.iso}:${p.guardian.phone.digits}` : null,
+      guardian_is_lead: minor ? guardian === null : true,
+      guardian_name: guardian ? guardian.name.trim() : null,
+      guardian_relation: guardian ? guardian.relation || null : null,
+      guardian_phone: guardian ? `${guardian.phone.iso}:${guardian.phone.digits}` : null,
     };
   });
-  if (minors > 0 && !input.consents.guardian) throw new HttpError(400, "As their guardian, accept the waiver for the under 18s");
+  if (minors > 0 && !input.consents.guardian) throw new HttpError(400, "As their parent or guardian, tick the box to accept the waiver for the under 18s", "waiver");
 
   let team: string | null = null;
   if (input.teamCode) {
     const t = await one<{ code: string }>("select code from teams where upper(code) = upper($1)", [input.teamCode]);
-    if (!t) throw new HttpError(400, "We do not recognise that team code");
+    if (!t) throw new HttpError(400, "We do not recognise that team code", "participants");
     team = t.code;
   }
 
@@ -191,6 +213,17 @@ export async function createBooking(input: BookingInput) {
   await queueForBooking(bookingId, "received").catch((e) => console.error("queue received", e));
   sendSoon(bookingId);
   return { reference, key: accessKey, total: Number(o.total), currency: o.currency, paid: false };
+}
+
+/**
+ * Someone who has paid but could not finish registering: noted in the activity log, so staff can see who is stuck
+ * and why (2026-12-18: families abroad were stuck after paying and nobody knew).
+ */
+export async function noteFailedFinish(orderId: unknown, message: string) {
+  if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return;
+  const o = await one<{ reference: string; status: string }>("select reference, status from orders where id = $1", [orderId]).catch(() => null);
+  if (!o || (o.status !== "paid" && o.status !== "claimed")) return;
+  await log("stuck", `${o.reference}: paid, but could not finish registering: "${message}"`, { actor: "payer" }).catch(() => {});
 }
 
 /* ---------- reading ---------- */

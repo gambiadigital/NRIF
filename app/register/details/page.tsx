@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { UserCircle, ShieldPlus, WarningOctagon, Envelope } from "@phosphor-icons/react";
+import { UserCircle, ShieldPlus, ShieldCheck, Envelope } from "@phosphor-icons/react";
 import { RELATIONSHIPS, TOWNS } from "@/lib/data";
 import { useBooking, lead } from "@/lib/store";
 import { raceDayAge, category } from "@/lib/format";
@@ -28,12 +28,15 @@ export default function Details() {
     dob: (!me.dob && "Enter your date of birth") || (me.dob && age === null && "Check the date, for example 12 / 03 / 1991"),
     gender: !me.gender && "Choose one",
     phone: b.contact.phone.digits.length < 7 && "Enter a phone number we can text",
-    email: !/^\S+@\S+\.\S+$/.test(b.contact.email) && "Enter an email address",
+    email: !/^\S+@\S+\.\S+$/.test(b.contact.email.trim()) && "Enter an email address",
     town: !abroad && !b.contact.town.trim() && "Enter your town or area",
     eName: !b.contact.emergency.name.trim() && "Enter a name",
     ePhone: b.contact.emergency.phone.digits.length < 7 && "Enter their phone number",
+    gName: minor && me.guardian.name.trim().length < 2 && "Enter their parent or guardian's name",
+    gPhone: minor && me.guardian.phone.digits.length < 7 && "Enter the parent or guardian's phone",
   };
-  const ok = !minor && Object.values(errors).every((e) => !e);
+  const ok = Object.values(errors).every((e) => !e);
+  const setGuardian = (g: Partial<typeof me.guardian>) => set({ guardianIsLead: false, guardian: { ...me.guardian, ...g } });
   const err = (k: keyof typeof errors) => (tried ? errors[k] || undefined : undefined);
 
   return (
@@ -75,11 +78,21 @@ export default function Details() {
             )}
             {minor && (
               <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                <div className="mt-4 flex gap-3 rounded-2xl bg-ember-50 p-4 text-sm text-ember-600 ring-1 ring-ember/15">
-                  <WarningOctagon weight="fill" className="mt-0.5 size-5 shrink-0" />
-                  <div>
-                    <p className="font-bold">You will be {age} on race day, so a parent or guardian needs to book for you.</p>
-                    <p className="mt-1 text-ember-600/85">Ask them to fill in this form as the person booking, with their own details, and add you on the next step. They accept the waiver on your behalf.</p>
+                <div className="mt-4 rounded-2xl border-2 border-cobalt/25 bg-cobalt-50/50 p-4">
+                  <p className="flex items-center gap-2 font-bold text-cobalt">
+                    <ShieldCheck weight="fill" className="size-5" /> {me.fullName.trim().split(" ")[0] || "The runner"} will be {age} on race day
+                  </p>
+                  <p className="mt-1 text-sm text-muted">So a parent or guardian agrees to the entry. Add their name and phone here; they tick the waiver box at the last step.</p>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field label="Parent or guardian's name" required htmlFor="gname" error={err("gName")}>
+                      <TextInput id="gname" value={me.guardian.name} onChange={(e) => setGuardian({ name: e.target.value })} invalid={!!err("gName")} />
+                    </Field>
+                    <Field label="Relationship" htmlFor="grel">
+                      <Select id="grel" value={me.guardian.relation} onChange={(v) => setGuardian({ relation: v })} options={RELATIONSHIPS.map((r) => ({ value: r, label: r }))} />
+                    </Field>
+                    <Field label="Their phone" required htmlFor="gphone" error={err("gPhone")} className="sm:col-span-2">
+                      <PhoneField id="gphone" value={me.guardian.phone} onChange={(v) => setGuardian({ phone: v })} invalid={!!err("gPhone")} />
+                    </Field>
                   </div>
                 </div>
               </motion.div>
@@ -129,10 +142,10 @@ export default function Details() {
         <Button
           size="lg"
           arrow
-          disabled={minor}
           onClick={() => {
             setTried(true);
             if (ok) {
+              if (minor && me.guardianIsLead) set({ guardianIsLead: false });
               if (abroad) b.patchContact({ town: b.city.split(",")[0]!.trim() });
               router.push("/register/participants");
             }

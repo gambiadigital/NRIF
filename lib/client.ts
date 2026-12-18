@@ -6,7 +6,8 @@ import { EVENTS, type RaceEvent } from "./data";
 /* Fetch helpers and the few live hooks the public screens share. */
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** step: the sign-up step where the problem can be put right, when the server knows it. */
+  constructor(public status: number, message: string, public step?: string) {
     super(message);
   }
 }
@@ -19,8 +20,8 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
     cache: "no-store",
   });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? "Something went wrong. Please try again.");
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; step?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "Something went wrong. Please try again.", data.step);
   return data;
 }
 

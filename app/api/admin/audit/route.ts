@@ -10,7 +10,7 @@ const KINDS: Record<string, string[]> = {
   release: ["release", "cancel", "extend"],
   settings: ["admin", "settings", "event", "team", "template"],
   virtual: ["virtual"],
-  bookings: ["booking", "claim", "paylink", "transfer", "signin"],
+  bookings: ["booking", "claim", "stuck", "paylink", "transfer", "signin"],
   payments: ["card", "wave", "receipt", "note", "pledge"],
 };
 
