@@ -22,6 +22,9 @@ export const SHARE_GOAL = 10;
 /** Back my run began on 18 December 2026. The automatic share reminder only goes to runners confirmed since then;
  * anyone confirmed earlier is only emailed about it if NRIF decides to (they already see their page in My entry). */
 export const BACK_MY_RUN_FROM = "2026-12-18T00:00:00Z";
+/** When the pages went live (18 December 2026, about 16:05 GMT): confirmation emails from then on carry the runner's page.
+ * Runners confirmed before it can be sent the one-off intro email (Admin → Gifts). */
+export const BACK_MY_RUN_LIVE = "2026-12-18T16:10:00Z";
 /** Modem Pay's smallest payment is GMD 10, and a card payment must be worth at least USD 1 (about GMD 75). */
 export const GIFT_MIN_GMD = 50;
 export const GIFT_MIN_CARD_GMD = 100;
@@ -31,7 +34,7 @@ const SLUG_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 const REF_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 /** "awa-k7p3": the runner's first name, then four characters so links are unique and hard to guess. */
-function slugFor(fullName: string) {
+export function slugFor(fullName: string) {
   const first = (fullName.trim().split(/\s+/)[0] ?? "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")

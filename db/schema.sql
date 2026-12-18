@@ -400,3 +400,6 @@ alter table bookings add column if not exists share_nudged_at timestamptz;
 
 -- An email with no booking template behind it (a gift receipt, the "someone backed you" note) keeps its designed HTML.
 alter table messages add column if not exists html text;
+
+-- The one-off "you have a page" email to runners confirmed before Back my run went live goes once per address.
+create unique index if not exists messages_share_intro_idx on messages (lower(to_addr)) where template = 'share-intro';

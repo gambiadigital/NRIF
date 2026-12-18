@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowsClockwise, ArrowSquareOut, HandHeart, Megaphone, Trophy, UsersThree, CurrencyCircleDollar } from "@phosphor-icons/react";
+import { ArrowsClockwise, ArrowSquareOut, EnvelopeSimple, HandHeart, Megaphone, PaperPlaneTilt, Trophy, UsersThree, CurrencyCircleDollar } from "@phosphor-icons/react";
+import { toast } from "sonner";
 import { AdminTitle, Empty, Panel, SearchBox, Tabs } from "@/components/admin/Shell";
 import { Badge } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { api } from "@/lib/client";
 import { PayMark } from "@/components/register/PayMethods";
 import { PAYMENT_METHODS, type PaymentMethodId } from "@/lib/data";
 import { money } from "@/lib/format";
@@ -151,6 +154,7 @@ export default function Donations() {
         </div>
 
         <div className="space-y-4">
+          <EarlierRunners />
           <Panel title="Top runners" aside={<Trophy weight="fill" className="size-5 text-ember" />}>
             {data?.top.length ? (
               <ol className="space-y-2.5">
@@ -178,6 +182,7 @@ export default function Donations() {
               <li>Every paid runner gets a page, /give/their-name, with a poster and a QR code.</li>
               <li>NRIF asks each runner to share it with 10 people. A runner&apos;s count is whichever is higher: people who opened the page, or share taps.</li>
               <li>Runners confirmed since 18 December who have not reached 10 get one reminder email two days after they are confirmed.</li>
+              <li>Runners confirmed before then can be sent one email about their page, from &ldquo;Earlier runners&rdquo; above. It goes once per address.</li>
               <li>Gifts go through Modem Pay (card or mobile money) and are confirmed by it. The giver gets a receipt, the runner gets the news without the amount.</li>
             </ul>
           </Panel>
@@ -200,5 +205,123 @@ function Kpi({ icon: Icon, tone, label, value, sub }: { icon: typeof HandHeart; 
         <span className="block text-xs text-muted">{sub}</span>
       </span>
     </div>
+  );
+}
+
+type Intro = {
+  addresses: number;
+  bookings: number;
+  runners: number;
+  recipients: { to: string; references: string[]; runners: number }[];
+  samples: { to: string; subject: string; text: string; html: string; runners: number }[];
+};
+
+/**
+ * Runners confirmed before Back my run went live never had an email about their page. NRIF previews that one email
+ * here and sends it when ready: once per address, ever. Nothing goes out until Send is pressed and confirmed.
+ */
+function EarlierRunners() {
+  const { data, loading, reload } = useAdmin<Intro>("/api/admin/donations/intro");
+  const [preview, setPreview] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [sample, setSample] = useState(0);
+  const [sending, setSending] = useState(false);
+  const n = data?.addresses ?? 0;
+  const shown = data?.samples[sample] ?? data?.samples[0];
+
+  async function send() {
+    setSending(true);
+    try {
+      const r = await api<{ queued: number }>("/api/admin/donations/intro", { method: "POST" });
+      toast.success(r.queued ? `Sending to ${r.queued} ${r.queued === 1 ? "address" : "addresses"}` : "Nobody left to send it to", { description: r.queued ? "They go out over the next minute. Admin → Messages shows each one." : undefined });
+      setConfirm(false);
+      setPreview(false);
+      reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Panel title="Earlier runners" aside={<EnvelopeSimple weight="fill" className="size-5 text-cobalt" />}>
+      {loading && !data ? (
+        <div className="h-16 animate-pulse rounded-xl bg-sand" />
+      ) : n ? (
+        <>
+          <p className="text-sm text-muted">
+            <b className="text-navy">{n} {n === 1 ? "person" : "people"}</b> ({data!.runners} {data!.runners === 1 ? "runner" : "runners"}) registered before Back my run began and have not had an email about their page yet.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="line" size="sm" onClick={() => setPreview(true)}>
+              Preview the email
+            </Button>
+            <Button size="sm" icon={<PaperPlaneTilt weight="fill" className="size-4" />} onClick={() => setConfirm(true)}>
+              Send to {n}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Every runner registered before Back my run has had the email about their page.</p>
+      )}
+
+      <Sheet
+        open={preview}
+        onOpenChange={setPreview}
+        wide
+        title="The email to earlier runners"
+        description={shown ? <>Subject: <b className="text-navy">{shown.subject}</b>. Links to pages that do not exist yet are made when it is sent.</> : undefined}
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Goes to {n} {n === 1 ? "address" : "addresses"}, once each.</p>
+            <Button size="sm" icon={<PaperPlaneTilt weight="fill" className="size-4" />} onClick={() => setConfirm(true)} disabled={!n}>
+              Send to {n}
+            </Button>
+          </div>
+        }
+      >
+        {data && data.samples.length > 1 && (
+          <div className="mb-3">
+            <Tabs value={String(sample)} onChange={(v) => setSample(Number(v))} tabs={data.samples.map((x, i) => ({ v: String(i), l: x.runners > 1 ? `Booking with ${x.runners} runners` : "One runner" }))} />
+          </div>
+        )}
+        {shown && <iframe title="Email preview" srcDoc={shown.html} className="h-[60dvh] w-full rounded-xl border border-line bg-page" />}
+        {data && (
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-navy">Who gets it ({n})</summary>
+            <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto text-muted">
+              {data.recipients.map((r) => (
+                <li key={r.to} className="flex justify-between gap-3">
+                  <span className="truncate">{r.to}</span>
+                  <span className="shrink-0 font-mono text-xs">{r.references.join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={confirm}
+        onOpenChange={(v) => !sending && setConfirm(v)}
+        title={`Send to ${n} ${n === 1 ? "person" : "people"}?`}
+        description="Each address gets this email once, ever. It cannot be called back once it has gone."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setConfirm(false)} disabled={sending}>
+              Not now
+            </Button>
+            <Button size="sm" icon={<PaperPlaneTilt weight="fill" className="size-4" />} onClick={send} disabled={sending || !n}>
+              {sending ? "Sending…" : `Yes, send to ${n}`}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-muted">
+          They are told their run now has a page, asked to share it with at least 10 people, and pointed to their share kit. Their bookings then skip the automatic reminder, so nobody hears it twice.
+        </p>
+      </Sheet>
+    </Panel>
   );
 }

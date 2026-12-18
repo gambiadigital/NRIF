@@ -2,7 +2,7 @@ import "server-only";
 import { q, one, settings } from "./db";
 import { shortLink, siteUrl } from "./messages";
 import { giftEmailHtml, SHARE_ASK } from "./emailHtml";
-import { BACK_MY_RUN_FROM, ensureFundraisers, SHARE_GOAL, type GiftRow } from "./fundraising";
+import { BACK_MY_RUN_FROM, BACK_MY_RUN_LIVE, ensureFundraisers, SHARE_GOAL, slugFor, type GiftRow } from "./fundraising";
 import { RUN } from "@/lib/data";
 import { money } from "@/lib/format";
 
@@ -14,6 +14,8 @@ import { money } from "@/lib/format";
  *                between the giver and NRIF), and a nudge to keep sharing.
  *   share-nudge  once per booking, from the daily job: a paid booking whose runners have not reached 10 people two
  *                days after paying hears how far each page has got.
+ *   share-intro  once per address, only when NRIF presses Send in Admin → Gifts: runners confirmed before the pages
+ *                went live hear that they have one.
  */
 
 export type GiftRunner = { bookingId: string; email: string; fullName: string; slug: string; publicName: string; event: string };
@@ -223,6 +225,103 @@ function nudgeEmail(pages: Page[], bookingLink: string, site: string, c: Awaited
       site,
       contact: c,
       pages: pages.map((p) => ({ name: p.full_name, url: url(p), reached: reached(p), goal: SHARE_GOAL })),
+    }),
+  };
+}
+
+/* ---------- telling earlier runners about their pages ---------- */
+
+type Contact = Awaited<ReturnType<typeof contact>>;
+type IntroPage = { name: string; url: string; reached: number; goal: number };
+export type IntroMail = { to: string; bookingIds: string[]; references: string[]; runners: number; subject: string; text: string; html: string };
+
+/**
+ * Runners confirmed before Back my run went live (BACK_MY_RUN_LIVE) were never emailed about their page: their
+ * confirmation went out before pages existed. This is the one email that tells them, and it goes only when NRIF presses
+ * Send in Admin → Gifts. One email per address (a few people booked more than once), listing every page in their
+ * bookings. An address that has had it is never sent it again (a unique index makes sure), and its bookings skip the
+ * automatic reminder. With send false nothing is written: runners with no page yet show the kind of link they will get.
+ */
+export async function backMyRunIntro(opts: { send: boolean }): Promise<{ mails: IntroMail[]; queued: number }> {
+  if (Date.now() > new Date(RUN.dateISO).getTime()) return { mails: [], queued: 0 };
+  const bookings = await q<{ id: string; reference: string; access_key: string; email: string }>(
+    `select b.id, b.reference, b.access_key, b.email from bookings b
+      where b.status = 'paid' and b.paid_at < $1::timestamptz and trim(b.email) <> ''
+        and not exists (select 1 from messages m where m.template = 'share-intro' and lower(m.to_addr) = lower(trim(b.email)))
+      order by b.paid_at`,
+    [BACK_MY_RUN_LIVE],
+  );
+  if (!bookings.length) return { mails: [], queued: 0 };
+  if (opts.send) for (const b of bookings) await ensureFundraisers(b.id);
+  const people = await q<{ booking_id: string; full_name: string; slug: string | null }>(
+    `select p.booking_id, p.full_name, f.slug from participants p left join fundraisers f on f.participant_id = p.id
+      where p.booking_id = any($1::uuid[]) order by p.position`,
+    [bookings.map((b) => b.id)],
+  );
+  const site = siteUrl();
+  const c = await contact();
+  const byAddress = new Map<string, { to: string; list: typeof bookings }>();
+  for (const b of bookings) {
+    const key = b.email.trim().toLowerCase();
+    const e = byAddress.get(key) ?? { to: b.email.trim(), list: [] };
+    e.list.push(b);
+    byAddress.set(key, e);
+  }
+  const mails: IntroMail[] = [];
+  for (const { to, list } of byAddress.values()) {
+    // Someone who booked twice for themselves is one runner in the email, with the page from their first booking.
+    const seen = new Set<string>();
+    const pages: IntroPage[] = list
+      .flatMap((b) => people.filter((p) => p.booking_id === b.id))
+      .filter((p) => {
+        const k = p.full_name.trim().replace(/\s+/g, " ").toLowerCase();
+        return !seen.has(k) && !!seen.add(k);
+      })
+      .map((p) => ({ name: p.full_name, url: `${site}/give/${p.slug ?? slugFor(p.full_name)}`, reached: 0, goal: SHARE_GOAL }));
+    if (!pages.length) continue;
+    const first = list[0]!;
+    mails.push({ to, bookingIds: list.map((b) => b.id), references: list.map((b) => b.reference), runners: pages.length, ...introEmail(pages, shortLink(first.reference, first.access_key), site, c) });
+  }
+  if (!opts.send || !mails.length) return { mails, queued: 0 };
+
+  const made = await q<{ id: number }>(
+    `insert into messages (booking_id, channel, to_addr, template, subject, body, html)
+     select u.booking, 'email', u.to_addr, 'share-intro', u.subject, u.body, u.html
+       from unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[]) as u(booking, to_addr, subject, body, html)
+     on conflict (lower(to_addr)) where template = 'share-intro' do nothing
+     returning id`,
+    [mails.map((m) => m.bookingIds[0]), mails.map((m) => m.to), mails.map((m) => m.subject), mails.map((m) => m.text), mails.map((m) => m.html)],
+  );
+  // They have heard about their pages: the automatic reminder would only repeat it.
+  await q("update bookings set share_nudged_at = coalesce(share_nudged_at, now()) where id = any($1::uuid[])", [mails.flatMap((m) => m.bookingIds)]);
+  return { mails, queued: made.length };
+}
+
+function introEmail(pages: IntroPage[], bookingLink: string, site: string, c: Contact) {
+  const many = pages.length > 1;
+  const first = firstName(pages[0]!.name);
+  const hello = `Hi ${first}, thank you for signing up for ${RUN.name} ${RUN.edition}.`;
+  const news = many
+    ? `There is something new: every runner in your booking now has a page of their own, where friends and family can back their run. Share each one with at least ${SHARE_GOAL} people: friends and family give to NRIF's Endowment Fund through them.`
+    : `There is something new: your run now has a page of its own, where friends and family can back you. ${SHARE_ASK}`;
+  const shows = many
+    ? "Each page shows the runner's name and event. Everyone who backs them appears on it with their name and message, never how much they gave."
+    : "Your page shows your name, your event and a few words from you, which you can change. Everyone who backs you appears on it with their name and message, never how much they gave.";
+  const kit = `Open your booking for ${many ? "each runner's" : "your"} share kit: a poster for your WhatsApp status, a QR code and one-tap sharing. Race day is ${RUN.dateLong}, so there is plenty of time to get ${SHARE_GOAL} people behind ${many ? "each runner" : "you"}.`;
+  const words = [hello, news, shows, kit].join("\n\n");
+  const list = many ? pages.map((p) => `${p.name}: ${p.url}`).join("\n") : `Your page: ${pages[0]!.url}`;
+  return {
+    subject: many ? "Every runner in your booking now has a page" : "Your run now has a page of its own",
+    text: `${words}\n\n${list}\n\nYour booking: ${bookingLink}`,
+    html: giftEmailHtml({
+      kind: "intro",
+      text: words,
+      headline: many ? "Every runner now has a page" : `Your run has its own page, ${first}`,
+      button: many ? "Get our share kits" : "Get my share kit",
+      link: bookingLink,
+      site,
+      contact: c,
+      pages,
     }),
   };
 }

@@ -389,8 +389,11 @@ export function emailHtml(d: EmailData) {
 /* ---------- gifts (Back my run) ---------- */
 
 export type GiftEmailData = {
-  /** thanks: the giver's receipt. runner: "someone backed you", to the runner. nudge: share with 10 people. */
-  kind: "thanks" | "runner" | "nudge";
+  /**
+   * thanks: the giver's receipt. runner: "someone backed you", to the runner. nudge: share with 10 people. intro: the
+   * one-off to runners confirmed before Back my run began, telling them they have a page.
+   */
+  kind: "thanks" | "runner" | "nudge" | "intro";
   text: string;
   headline: string;
   button: string;
@@ -450,6 +453,64 @@ function backedPanel(s: NonNullable<GiftEmailData["supporter"]>) {
 </table>`;
 }
 
+/**
+ * The intro, to runners confirmed before Back my run began: their page (or each runner's in the booking), the goal of
+ * 10 people, and how it works in three steps.
+ */
+function introPanel(d: GiftEmailData) {
+  const pages = d.pages ?? [];
+  if (!pages.length) return "";
+  const many = pages.length > 1;
+  const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+  const rows = pages
+    .map(
+      (p) => `
+  <tr><td style="padding:14px 0 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.white};border:1px solid ${C.forest100};border-radius:14px;border-collapse:separate">
+      <tr><td style="padding:14px 16px">
+        ${many ? `<p style="margin:0 0 2px;font-family:${SANS};font-size:16px;line-height:1.3;font-weight:bold;color:${C.navy}">${esc(p.name)}</p>` : label("Your page", C.forest)}
+        <p style="margin:0 0 12px;font-family:${SANS};font-size:15px;line-height:1.4;word-break:break-all"><a href="${esc(p.url)}" target="_blank" style="color:${C.forest};font-weight:bold;text-decoration:underline">${esc(bare(p.url))}</a></p>
+        ${pill(many ? `Open ${first(p.name)}'s page` : "Open my page", p.url)}
+      </td></tr>
+    </table>
+  </td></tr>`,
+    )
+    .join("");
+  const steps: [string, string, string][] = [
+    many
+      ? [C.ember, "Share each link", "Send them on WhatsApp, post them on Facebook, or put each poster on your status."]
+      : [C.ember, "Share your link", "Send it on WhatsApp, post it on Facebook, or put your poster on your status."],
+    many
+      ? [C.royal, "Friends and family back them", "They give by card or mobile money in a minute. Their name and message appear on the runner's page."]
+      : [C.royal, "Friends and family back you", "They give by card or mobile money in a minute. Their name and message appear on your page."],
+    [C.forest, "It all goes to NRIF's Endowment Fund", "For research and innovation in The Gambia. Pages never show how much anyone gave."],
+  ];
+  const stepRows = steps
+    .map(
+      ([color, title, line], i) => `<tr>
+      <td width="44" valign="top" style="padding:${i ? 14 : 4}px 0 0"><div style="width:30px;height:30px;border-radius:50%;background:${color};color:${C.white};font-family:${HEAVY};font-size:15px;line-height:30px;text-align:center">${i + 1}</div></td>
+      <td valign="top" style="padding:${i ? 14 : 4}px 0 0"><p style="margin:0 0 2px;font-family:${SANS};font-size:16px;line-height:1.35;font-weight:bold;color:${C.navy}">${esc(title)}</p><p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;color:${C.muted}">${esc(line)}</p></td>
+    </tr>`,
+    )
+    .join("");
+  return `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.forest50}" style="background:${C.forest50};border:1px solid ${C.forest100};border-radius:16px;border-collapse:separate">
+  <tr><td style="padding:22px 24px 22px">
+    ${label("Back my run", C.ember)}
+    <p style="margin:0 0 8px;font-family:${HEAVY};font-size:21px;line-height:1.2;color:${C.navy}">${many ? "Share each page with 10 people" : "Share it with 10 people"}</p>
+    ${dots(0)}
+    <p style="margin:8px 0 0;font-family:${SANS};font-size:13px;line-height:1.4;color:${C.muted}">Every person who opens ${many ? "a" : "your"} link counts, and so does each time you share it.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>
+  </td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;background:${C.white};border:1px solid ${C.line};border-radius:16px;border-collapse:separate">
+  <tr><td style="padding:20px 24px 22px">
+    ${label("How it works")}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${stepRows}</table>
+  </td></tr>
+</table>`;
+}
+
 /** The nudge: how many people each page has reached, out of 10, as ten dots. */
 function progressPanel(d: GiftEmailData) {
   const pages = d.pages?.length ? d.pages : d.progress ? [{ name: "", url: "", reached: d.progress.reached, goal: d.progress.goal }] : [];
@@ -495,7 +556,9 @@ export function giftEmailHtml(d: GiftEmailData) {
         : ""
       : d.kind === "runner"
         ? backedPanel(d.supporter ?? { name: d.headline.replace(/ backed your run.*$/, ""), message: null })
-        : progressPanel(d);
+        : d.kind === "intro"
+          ? introPanel(d)
+          : progressPanel(d);
   return frame({
     headline: d.headline,
     eyebrow: d.kind === "thanks" ? `NRIF Endowment Fund · ${RUN.name} ${RUN.edition}` : `Back my run · ${RUN.dateShort}`,
