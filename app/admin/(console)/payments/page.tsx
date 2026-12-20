@@ -48,16 +48,16 @@ type Data = { bookings: Row[]; methods: { method: string; confirmed: number; wai
 type Tab = "all" | "waiting" | "confirmed";
 
 /**
- * Every way to pay. Card and mobile money go through Modem Pay and confirm themselves; an older Wave or Yonna payment
+ * Every way to pay: NRIF's partners only. Card, Wave and Yonna paid online confirm themselves (Modem Pay, never named here); an older Wave or Yonna payment
  * (made to NRIF's own number before 18 December 2026) and every Ecobank or Remitly/ACE payment is found by staff.
  */
 const WHERE: Record<string, string> = {
-  wave: "NRIF's Wave merchant account, or the Modem Pay dashboard",
-  yonna: "NRIF's Yonna account, or the Modem Pay dashboard",
+  wave: "NRIF's Wave merchant account, or the online payments dashboard",
+  yonna: "NRIF's Yonna account, or the online payments dashboard",
   ecobank: "NRIF's Ecobank account",
   remit: "NRIF's Yonna or Wave account",
 };
-const METHODS = Object.values(PAYMENT_METHODS).map((m) => ({ id: m.id, label: m.name, short: m.short, where: WHERE[m.id] ?? "the Modem Pay dashboard" }));
+const METHODS = Object.values(PAYMENT_METHODS).map((m) => ({ id: m.id, label: m.name, short: m.short, where: WHERE[m.id] ?? "the online payments dashboard" }));
 const method = (id: string) => METHODS.find((m) => m.id === id) ?? { id, label: id, short: id, where: "NRIF's accounts" };
 const KNOWN = METHODS.map((m) => m.id) as string[];
 
@@ -145,7 +145,7 @@ export default function Payments() {
     <div className="mx-auto max-w-7xl">
       <AdminTitle
         title="Payments"
-        sub="Card and mobile money (Wave, Yonna, AfriMoney, QMoney, APS, MyNafa) go through Modem Pay and confirm themselves. Bank transfers and Remitly/ACE, and Wave or Yonna payments made to NRIF's own number before 18 December, need you: find each one by its reference, then confirm it. Confirming issues the bibs and emails the runner, recorded under your name."
+        sub="Card, Wave and Yonna paid online confirm themselves. Bank transfers and Remitly/ACE, and Wave or Yonna payments made to NRIF's own number before 18 December, need you: find each one by its reference, then confirm it. Confirming issues the bibs and emails the runner, recorded under your name."
         actions={
           <Button variant="line" icon={<ArrowsClockwise weight="bold" className={cn("size-4", loading && "animate-spin")} />} onClick={() => reload()}>
             Refresh
@@ -170,7 +170,7 @@ export default function Payments() {
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5 @4xl:gap-3 @6xl:grid-cols-9">
+        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5 @4xl:gap-3">
         {METHODS.map((m) => {
           const t = tile(m.id);
           const on = only === m.id;
@@ -494,7 +494,7 @@ function UnfinishedList({ rows, now }: { rows: Unfinished[]; now: number }) {
           <span className="block font-semibold text-navy">
             {rows.length} {rows.length === 1 ? "payment is" : "payments are"} waiting for names
           </span>
-          <span className="block text-sm text-muted">They paid first but have not filled in their details yet. Card and mobile money ones confirm themselves once they do; the rest appear below to confirm. Stuck? Copy their finish link and send it to them.</span>
+          <span className="block text-sm text-muted">They paid first but have not filled in their details yet. Card, Wave and Yonna ones confirm themselves once they do; the rest appear below to confirm. Stuck? Copy their finish link and send it to them.</span>
         </span>
         <span className="shrink-0 text-sm font-semibold text-cobalt">{open ? "Hide" : "Show"}</span>
       </button>
@@ -508,7 +508,7 @@ function UnfinishedList({ rows, now }: { rows: Unfinished[]; now: number }) {
                 {method(u.method).label} · {u.entries} {u.entries === 1 ? "entry" : "entries"}
               </span>
               <span className="text-muted">
-                {u.status === "paid" ? `Paid by ${u.method === "card" ? "card" : method(u.method).label} (Modem Pay)` : (
+                {u.status === "paid" ? `Paid by ${u.method === "card" ? "card" : method(u.method).label} online` : (
                   <>
                     ref <span className="font-mono text-navy">{u.payer_reference}</span>
                   </>
@@ -626,7 +626,7 @@ function ConfirmSheet({ row, me, onClose }: { row: Row | null; me: Me | null; on
               </p>
             )}
             {!r.payer_reference && r.pay_method !== "wave" && (PAYMENT_METHODS[r.pay_method as keyof typeof PAYMENT_METHODS]?.wallet || r.pay_method === "card") && (
-              <p className="mt-3 text-sm text-white/80">Modem Pay payments show in its dashboard with the description “Booking {r.reference}”. They normally confirm themselves.</p>
+              <p className="mt-3 text-sm text-white/80">Online payments show in the online payments dashboard with the description “Booking {r.reference}”. They normally confirm themselves.</p>
             )}
           </div>
 

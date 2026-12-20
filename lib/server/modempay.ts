@@ -8,7 +8,7 @@ import { PAYMENT_METHODS } from "@/lib/data";
 
 /*
  * Modem Pay (https://docs.modempay.com), NRIF's payment provider in The Gambia: Visa and Mastercard, and since
- * 2026-12-18 mobile money too (Wave, Yonna, AfriMoney, QMoney, APS, MyNafa). We create a payment intent for the exact
+ * 2026-12-18 Wave and Yonna too (NRIF's partners; NRIF took the other wallets off on 2026-12-20, and Modem Pay is never named on the site). We create a payment intent for the exact
  * amount and send the payer to Modem Pay's hosted checkout. Card: limited to cards. Wallet: Modem Pay can only limit
  * checkout to "wallet" (every wallet), so we give the network and the payer's own wallet number ("direct charge"):
  * Modem Pay asks that wallet for the money straight away and the checkout page shows the approval (an approval in the
@@ -59,8 +59,8 @@ type Intent = {
  */
 const unwrap = (r: Intent & { data?: Intent }) => (typeof r.status === "string" || !r.data || typeof r.data !== "object" ? r : r.data);
 
-/** How a method is named in the activity log and on a confirmed booking: "Wave (Modem Pay)". */
-export const actorFor = (method: string) => `${PAYMENT_METHODS[method as keyof typeof PAYMENT_METHODS]?.short ?? "Card"} (Modem Pay)`;
+/** How a method is named in the activity log and on a confirmed booking: "Wave (automatic)". Modem Pay is never named there. */
+export const actorFor = (method: string) => `${PAYMENT_METHODS[method as keyof typeof PAYMENT_METHODS]?.short ?? "Card"} (automatic)`;
 const label = (method: string) => PAYMENT_METHODS[method as keyof typeof PAYMENT_METHODS]?.short ?? "Card";
 
 type Booking = { id: string; reference: string; total: string | number; currency: string; status: string; email: string; phone: string | null };
@@ -121,14 +121,14 @@ async function openCheckout(p: {
     console.error("modempay create", p.reference, method, e);
     throw new HttpError(502, `The ${label(method)} payment page is not available right now. Try again in a few minutes, or choose another way to pay.`);
   };
-  // A wallet: ask that wallet for the money at once. If Modem Pay will not (a number it does not take, say), the
-  // checkout opens with every wallet instead and the payer picks theirs there.
-  const created = direct
-    ? await modem<Intent & { data?: Intent }>("POST", "/payments", { data: { ...base, ...direct } }).catch((e) => {
-        console.error("modempay direct charge", p.reference, method, e);
-        return modem<Intent & { data?: Intent }>("POST", "/payments", { data: { ...base, customer_phone: local } }).catch(fail);
-      })
-    : await modem<Intent & { data?: Intent }>("POST", "/payments", { data: base }).catch(fail);
+  // A wallet (Wave or Yonna) is always asked for the money directly, from the payer's own number. There is no fallback
+  // to Modem Pay's page of every wallet: NRIF offers only its partners (NRIF, 2026-12-20).
+  if (network && !direct) throw new HttpError(400, `Enter your ${label(method)} number: the 7 digits after +220`);
+  const created = await modem<Intent & { data?: Intent }>("POST", "/payments", { data: direct ? { ...base, ...direct } : base }).catch((e) => {
+    if (!direct) return fail(e);
+    console.error("modempay direct charge", p.reference, method, e);
+    throw new HttpError(502, `We could not start the ${label(method)} payment from +220 ${local}. Check that it is your ${label(method)} number, or try again in a few minutes.`);
+  });
   const intent = unwrap(created);
   const intentId = intent.payment_intent_id ?? intent.id ?? null;
   if (!intent.payment_link || !intent.intent_secret) throw new HttpError(502, "The payment page did not open. Try again, or choose another way to pay.");

@@ -3,7 +3,7 @@ import { FundPage } from "@/components/give/FundPage";
 
 export const metadata: Metadata = {
   title: "Give to the fund",
-  description: "Give to NRIF's Endowment Fund for research and innovation in The Gambia, by card or mobile money (Wave, Yonna, AfriMoney and more).",
+  description: "Give to NRIF's Endowment Fund for research and innovation in The Gambia, by card, Wave or Yonna.",
   openGraph: { title: "Give to NRIF's Endowment Fund", url: "/give" },
 };
 

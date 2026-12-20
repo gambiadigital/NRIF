@@ -100,7 +100,7 @@ export function GiftThanks() {
               <p className="mt-3 text-white/75">
                 {gift && gift.method !== "card"
                   ? `If ${method} is asking you to approve the payment, approve it now. This page carries on by itself.`
-                  : "Asking Modem Pay whether the payment went through. This takes a few seconds."}
+                  : "Checking that the payment went through. This takes a few seconds."}
               </p>
             </motion.div>
           )}
@@ -201,7 +201,7 @@ export function GiftThanks() {
           {phase === "missing" && (
             <motion.div key="missing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-16 text-center">
               <h1 className="font-race text-4xl">We could not find that gift</h1>
-              <p className="mt-3 text-white/75">The link may be incomplete. If money was taken, contact NRIF with your Modem Pay receipt.</p>
+              <p className="mt-3 text-white/75">The link may be incomplete. If money was taken, contact NRIF with the receipt or message from your bank or wallet.</p>
               <div className="mt-7 flex justify-center">
                 <ButtonLink href="/give" variant="flag" size="lg">
                   Give to the fund

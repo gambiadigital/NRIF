@@ -9,7 +9,7 @@ import { api, ApiError, useSettings, viaModem } from "@/lib/client";
 import { cardChargeGMD, money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, TextInput } from "@/components/ui/fields";
-import { CardBrands, ModemPayMark, PayMark } from "@/components/register/PayMethods";
+import { CardBrands, PayMark } from "@/components/register/PayMethods";
 import { cn } from "@/lib/cn";
 
 /*
@@ -27,7 +27,7 @@ const PRESETS: Record<string, number[]> = {
 };
 const MIN_GMD = 50;
 const MIN_CARD_GMD = 100;
-const APPROVE: Partial<Record<string, "app" | "code">> = { wave: "app", afrimoney: "app" };
+const APPROVE: Partial<Record<string, "app" | "code">> = { wave: "app", yonna: "code" };
 
 export function GiveForm({ slug, firstName, onDone }: { slug: string | null; firstName?: string; onDone?: () => void }) {
   const { data: settings } = useSettings();
@@ -295,7 +295,7 @@ export function GiveForm({ slug, firstName, onDone }: { slug: string | null; fir
           {cta}
         </Button>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
-          <Lock weight="fill" className="size-3.5 text-forest" /> Paid securely through <ModemPayMark className="text-xs" /> to NRIF&apos;s Endowment Fund
+          <Lock weight="fill" className="size-3.5 text-forest" /> A secure payment to NRIF&apos;s Endowment Fund
         </p>
         <p className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-xs text-faint">
           <ShieldCheck weight="fill" className="size-3.5" /> Every dalasi goes to NRIF. The amount is never shown publicly.

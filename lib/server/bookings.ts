@@ -201,13 +201,13 @@ export async function createBooking(input: BookingInput) {
   await q("update card_payments set booking_id = $2 where pay_order = $1 and booking_id is null", [o.id, bookingId]);
   await log(
     "booking",
-    `${reference} registered: ${people.length} ${people.length === 1 ? "entry" : "entries"}, ${o.currency} ${Number(o.total)} ${o.status === "paid" ? `paid by ${PAYMENT_METHODS[o.method as PaymentMethodId]?.name ?? o.method} through Modem Pay` : `by ${o.method}, their reference ${o.payer_reference}`}.`,
+    `${reference} registered: ${people.length} ${people.length === 1 ? "entry" : "entries"}, ${o.currency} ${Number(o.total)} ${o.status === "paid" ? `paid by ${PAYMENT_METHODS[o.method as PaymentMethodId]?.name ?? o.method} online, confirmed automatically` : `by ${o.method}, their reference ${o.payer_reference}`}.`,
     { bookingId },
   );
 
   if (o.status === "paid") {
     const receipt = await one<{ receipt_id: string | null }>("select receipt_id from card_payments where pay_order = $1 and status = 'paid' order by checked_at desc nulls last limit 1", [o.id]);
-    await confirmBooking(bookingId, receipt?.receipt_id ?? null, `${PAYMENT_METHODS[o.method as PaymentMethodId]?.short ?? "Card"} (Modem Pay)`, true);
+    await confirmBooking(bookingId, receipt?.receipt_id ?? null, `${PAYMENT_METHODS[o.method as PaymentMethodId]?.short ?? "Card"} (automatic)`, true);
     return { reference, key: accessKey, total: Number(o.total), currency: o.currency, paid: true };
   }
   await queueForBooking(bookingId, "received").catch((e) => console.error("queue received", e));

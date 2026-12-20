@@ -12,19 +12,12 @@ import { api, cardFor, useSettings, viaModem } from "@/lib/client";
 import { Badge, Field, PhoneField, RadioDot, TextInput } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { StepFooter, StepTitle, SectionCard } from "@/components/register/Shell";
-import { PayMark, CardBrands, ModemPayMark } from "@/components/register/PayMethods";
+import { PayMark, CardBrands } from "@/components/register/PayMethods";
 import { PayHow, PAYER_REF, isManualMethod } from "@/components/register/PayHow";
 import { cn } from "@/lib/cn";
 
-/** How each wallet asks the payer to approve, on their phone or on Modem Pay's page (Modem Pay's docs, 2026-12-18). */
-const APPROVE: Partial<Record<PaymentMethodId, "app" | "code">> = {
-  wave: "app",
-  afrimoney: "app",
-  yonna: "code",
-  qmoney: "code",
-  aps: "code",
-  nafa: "code",
-};
+/** How each wallet asks the payer to approve: in the Wave app, or with a code by SMS typed on the payment page (Yonna). */
+const APPROVE: Partial<Record<PaymentMethodId, "app" | "code">> = { wave: "app", yonna: "code" };
 
 /** A Gambian wallet number: 7 digits, typed with or without spaces or the +220. */
 const walletDigits = (v: string) =>
@@ -58,9 +51,9 @@ export default function PaymentPage() {
 }
 
 /*
- * Step 2, pay first. The person pays NRIF for the entries chosen at step 1. Card and mobile money (Wave, Yonna,
- * AfriMoney, QMoney, APS, MyNafa) go through Modem Pay and are confirmed at once. Ecobank and Remitly/ACE (and Wave or
- * Yonna if Modem Pay is not taking them) are paid to NRIF's own account, and the payer gives the reference from their
+ * Step 2, pay first. The person pays NRIF for the entries chosen at step 1. Card, Wave and Yonna (NRIF's partners) go
+ * through Modem Pay, never named on the page, and are confirmed at once. Ecobank and Remitly/ACE (and Wave or Yonna if
+ * Modem Pay is not taking them) are paid to NRIF's own account, and the payer gives the reference from their
  * receipt for staff to check. Only then do the details steps open. A link with ?order=…&t=… brings a payer back here
  * to carry on, and Modem Pay sends payers back with &card=… (the name is kept from when only cards went through it).
  */
@@ -85,11 +78,7 @@ function Payment() {
   const method = methods.includes(b.payMethod) ? b.payMethod : methods[0]!;
   const auto = online(method);
   const wallet = auto && method !== "card";
-  const more = methods.filter((k) => PAYMENT_METHODS[k].more);
   const name = PAYMENT_METHODS[method]?.name ?? "card";
-  // The wallets under "Other mobile money" share one tile, named after the first of them.
-  const tileOf = (k: PaymentMethodId) => (PAYMENT_METHODS[k].more && more.length ? more[0]! : k);
-  const tiles = methods.filter((k) => tileOf(k) === k);
   const sum = total(b);
   const amount = fmt(b, sum);
   // Card is charged in dalasi; from abroad that is the converted amount, shown next to the price in their currency.
@@ -393,23 +382,20 @@ function Payment() {
         <>
           <p className="mb-3 mt-8 font-label text-muted">Pay with</p>
           <div role="radiogroup" className="space-y-2.5">
-            {tiles.map((k) => {
-              const isMore = PAYMENT_METHODS[k].more;
+            {methods.map((k) => {
               const m = PAYMENT_METHODS[k];
-              const on = isMore ? PAYMENT_METHODS[method].more : method === k;
+              const on = method === k;
               const fast = online(k);
-              const locked = !!openCard && tileOf(openCard.method) !== k;
+              const locked = !!openCard && openCard.method !== k;
               return (
                 <motion.button
                   layout
-                  key={isMore ? "more" : k}
+                  key={k}
                   role="radio"
                   aria-checked={on}
                   disabled={locked}
                   onClick={() => {
-                    b.patch({
-                      payMethod: isMore ? (PAYMENT_METHODS[method].more ? method : more[0]!) : k,
-                    });
+                    b.patch({ payMethod: k });
                     setTried(false);
                   }}
                   whileTap={{ scale: 0.99 }}
@@ -419,12 +405,13 @@ function Payment() {
                   )}
                 >
                   <RadioDot checked={on} />
-                  <PayMark id={isMore ? "more" : k} />
+                  <PayMark id={k} />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-navy">{isMore ? "Other mobile money" : k === "ecobank" && b.residence === "abroad" ? "Ecobank, international transfer" : k === "card" ? "Card: Visa or Mastercard" : m.name}</span>
+                    <span className="block font-bold text-navy">{k === "ecobank" && b.residence === "abroad" ? "Ecobank, international transfer" : k === "card" ? "Card: Visa or Mastercard" : m.name}</span>
                     {fast ? (
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-                        {isMore ? more.map((x) => PAYMENT_METHODS[x].name).join(", ") : k === "card" ? "Debit or credit" : m.note} · secured by <ModemPayMark className="text-sm" />
+                        {k === "card" ? "Debit or credit" : m.note}
+                        <span className="sm:hidden">· confirmed at once</span>
                       </span>
                     ) : (
                       <span className="block text-sm text-muted">{m.note}</span>
@@ -441,12 +428,12 @@ function Payment() {
           </div>
 
           <AnimatePresence mode="wait">
-            <motion.div key={tileOf(method)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+            <motion.div key={method} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
               {method === "card" ? (
                 <SectionCard className="mt-6" title="Pay by card" icon={<CreditCard weight="bold" className="size-4" />}>
                   <div className="mb-5 rounded-2xl bg-paper p-3 sm:p-4">
                     <CardBrands large />
-                    <p className="mt-2 text-[0.8125rem] text-muted">Debit or credit, from any bank. Modem Pay is NRIF&apos;s payment provider in The Gambia.</p>
+                    <p className="mt-2 text-[0.8125rem] text-muted">Debit or credit, from any bank, in The Gambia or abroad.</p>
                     {b.currency !== "GMD" && (
                       <p className="mt-3 rounded-xl bg-white px-3 py-2.5 text-sm text-navy ring-1 ring-line">
                         Your card is charged in Gambian dalasi: <b>{cardAmount}</b> (about {amount}). Your bank converts it at its own rate.
@@ -461,44 +448,18 @@ function Payment() {
                         <>
                           Tap <b>Pay {cardAmount} by card</b>.
                         </>,
-                        <>Enter your Visa or Mastercard, debit or credit, on Modem Pay&apos;s secure page.</>,
+                        <>Enter your Visa or Mastercard, debit or credit, on the secure payment page.</>,
                         <>You come straight back here to add everyone&apos;s names. Your bibs arrive as soon as you finish.</>,
                       ]}
                     />
                   )}
                   <p className="mt-4 flex items-start gap-2 text-[0.8125rem] text-muted">
                     <ShieldCheck weight="fill" className="mt-0.5 size-4 shrink-0 text-forest" />
-                    Your card details go straight to Modem Pay, NRIF&apos;s payment provider. NRIF never sees them.
+                    Your card details are typed on a secure payment page. NRIF never sees them.
                   </p>
                 </SectionCard>
               ) : wallet ? (
                 <SectionCard className="mt-6" title={`Pay with ${name}`} icon={<PayMark id={method} className="h-7 w-10 rounded-lg" />}>
-                  {PAYMENT_METHODS[method].more && (
-                    <div className="mb-5">
-                      <p className="mb-2 text-sm font-semibold text-navy">Which wallet?</p>
-                      <div role="radiogroup" aria-label="Mobile money wallet" className="flex flex-wrap gap-2">
-                        {more.map((x) => {
-                          const sel = method === x;
-                          return (
-                            <button
-                              key={x}
-                              role="radio"
-                              aria-checked={sel}
-                              disabled={!!openCard && openCard.method !== x}
-                              onClick={() => b.patch({ payMethod: x })}
-                              className={cn(
-                                "flex h-12 items-center gap-2.5 rounded-full border-2 pl-1.5 pr-4 text-[0.9375rem] font-semibold transition-all active:scale-95 disabled:opacity-40",
-                                sel ? "border-forest bg-forest-50 text-navy" : "border-line bg-white text-navy hover:border-line-strong",
-                              )}
-                            >
-                              <PayMark id={x} className="h-8 w-12 rounded-full" />
-                              {PAYMENT_METHODS[x].name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                   {checking || waiting ? (
                     <Checking name={name} wallet checking={checking} onAgain={() => openCard && check(openCard.id, openCard.token, openCard.method)} onSwitch={startOver} />
                   ) : (
@@ -524,7 +485,7 @@ function Payment() {
                             </>
                           ) : (
                             <>
-                              {name} sends you a code by SMS. Type it on Modem Pay&apos;s page to approve <b>{amount}</b> to NRIF.
+                              {name} sends you a code by SMS. Type it on the payment page to approve <b>{amount}</b> to NRIF.
                             </>
                           ),
                           <>You come straight back here to add everyone&apos;s names. Your bibs arrive as soon as you finish.</>,
@@ -550,9 +511,7 @@ function Payment() {
                   )}
                   <p className="mt-4 flex items-start gap-2 text-[0.8125rem] text-muted">
                     <ShieldCheck weight="fill" className="mt-0.5 size-4 shrink-0 text-forest" />
-                    <span>
-                      Paid through <ModemPayMark className="text-[0.8125rem]" />, NRIF&apos;s payment provider. Your PIN and codes stay between you, {name} and Modem Pay.
-                    </span>
+                    <span>A secure payment to NRIF. Your PIN and codes stay between you and {name}: NRIF never sees them.</span>
                   </p>
                 </SectionCard>
               ) : (

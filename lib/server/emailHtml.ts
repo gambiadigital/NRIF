@@ -114,7 +114,7 @@ function paymentPanel(v: Record<string, string>) {
     </tr></table>
   </td></tr>
 </table>
-<p style="margin:14px 0 0;font-family:${SANS};font-size:14px;line-height:1.55;color:${C.muted}">Pay by card or mobile money (Wave, AfriMoney, QMoney, APS, MyNafa or Yonna) and your place is confirmed at once, with your bib number by email. Ecobank and Remitly/ACE payments are checked by NRIF's team, usually within a working day. Your booking page shows each way, step by step.</p>`;
+<p style="margin:14px 0 0;font-family:${SANS};font-size:14px;line-height:1.55;color:${C.muted}">Pay by card, Wave or Yonna and your place is confirmed at once, with your bib number by email. Ecobank and Remitly/ACE payments are checked by NRIF's team, usually within a working day. Your booking page shows each way, step by step.</p>`;
 }
 
 /** Registered after paying: our reference to keep, what they paid, and the reference they gave for the payment. */
@@ -481,8 +481,8 @@ function introPanel(d: GiftEmailData) {
       ? [C.ember, "Share each link", "Send them on WhatsApp, post them on Facebook, or put each poster on your status."]
       : [C.ember, "Share your link", "Send it on WhatsApp, post it on Facebook, or put your poster on your status."],
     many
-      ? [C.royal, "Friends and family back them", "They give by card or mobile money in a minute. Their name and message appear on the runner's page."]
-      : [C.royal, "Friends and family back you", "They give by card or mobile money in a minute. Their name and message appear on your page."],
+      ? [C.royal, "Friends and family back them", "They give by card, Wave or Yonna in a minute. Their name and message appear on the runner's page."]
+      : [C.royal, "Friends and family back you", "They give by card, Wave or Yonna in a minute. Their name and message appear on your page."],
     [C.forest, "It all goes to NRIF's Endowment Fund", "For research and innovation in The Gambia. Pages never show how much anyone gave."],
   ];
   const stepRows = steps

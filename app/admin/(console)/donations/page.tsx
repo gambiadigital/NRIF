@@ -72,7 +72,7 @@ export default function Donations() {
     <div className="mx-auto max-w-7xl">
       <AdminTitle
         title="Gifts"
-        sub="Back my run: friends and family give to NRIF's Endowment Fund through a runner's page, or straight to the fund. Modem Pay confirms every gift; nothing here needs confirming by hand. Amounts are shown only here and to the giver."
+        sub="Back my run: friends and family give to NRIF's Endowment Fund through a runner's page, or straight to the fund. Every gift is paid online (card, Wave or Yonna) and confirms itself; nothing here needs confirming by hand. Amounts are shown only here and to the giver."
         actions={
           <Button variant="line" icon={<ArrowsClockwise weight="bold" className={cn("size-4", loading && "animate-spin")} />} onClick={() => reload()}>
             Refresh
@@ -108,7 +108,7 @@ export default function Donations() {
           {!data ? (
             <div className="h-64 animate-pulse rounded-[1.25rem] bg-white" />
           ) : rows.length === 0 ? (
-            <Empty>{query ? "No gifts match that search." : tab === "paid" ? "No gifts yet. They appear here the moment Modem Pay confirms them." : "Nothing here."}</Empty>
+            <Empty>{query ? "No gifts match that search." : tab === "paid" ? "No gifts yet. They appear here the moment the payment goes through." : "Nothing here."}</Empty>
           ) : (
             <ul className="divide-y divide-line overflow-hidden rounded-[1.25rem] border border-line bg-white">
               {rows.map((g) => (
@@ -183,7 +183,7 @@ export default function Donations() {
               <li>NRIF asks each runner to share it with 10 people. A runner&apos;s count is whichever is higher: people who opened the page, or share taps.</li>
               <li>Runners confirmed since 18 December who have not reached 10 get one reminder email two days after they are confirmed.</li>
               <li>Runners confirmed before then can be sent one email about their page, from &ldquo;Earlier runners&rdquo; above. It goes once per address.</li>
-              <li>Gifts go through Modem Pay (card or mobile money) and are confirmed by it. The giver gets a receipt, the runner gets the news without the amount.</li>
+              <li>Gifts are paid online by card, Wave or Yonna and confirm themselves. The giver gets a receipt, the runner gets the news without the amount.</li>
             </ul>
           </Panel>
         </div>

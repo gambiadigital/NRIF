@@ -332,7 +332,7 @@ function Pending() {
                   <Steps
                     items={[
                       <>Tap <b>Pay {amount} by card</b>.</>,
-                      <>Enter your Visa or Mastercard, debit or credit, on Modem Pay&apos;s secure page.</>,
+                      <>Enter your Visa or Mastercard, debit or credit, on the secure payment page.</>,
                       <>Your {b.participants.every((p) => eventById(p.eventId).kind === "virtual") ? "e-bib arrives" : "bib numbers arrive"} the moment it goes through. No reference to quote.</>,
                     ]}
                   />
@@ -341,7 +341,7 @@ function Pending() {
                   </Button>
                   <p className="mt-3 flex items-start gap-2 text-[0.8125rem] text-muted">
                     <ShieldCheck weight="fill" className="mt-0.5 size-4 shrink-0 text-forest" />
-                    Your card details go straight to Modem Pay, NRIF&apos;s payment provider. NRIF never sees them.
+                    Your card details are typed on a secure payment page. NRIF never sees them.
                   </p>
                 </div>
               )}
