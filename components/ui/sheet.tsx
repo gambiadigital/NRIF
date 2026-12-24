@@ -1,10 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+
+/** True inside a sheet. The sheet stops everything outside it from scrolling, so a list opened from it must be modal too. */
+export const InSheet = createContext(false);
 
 /** A bottom sheet on phones, a centred panel from the tablet up. */
 export function Sheet({
@@ -54,7 +57,9 @@ export function Sheet({
                       <X weight="bold" className="size-4" />
                     </Dialog.Close>
                   </div>
-                  <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">{children}</div>
+                  <div className="flex-1 overflow-y-auto px-6 pb-6 pt-3">
+                    <InSheet.Provider value={true}>{children}</InSheet.Provider>
+                  </div>
                   {footer && <div className="border-t border-line bg-paper/60 px-6 py-4">{footer}</div>}
                 </motion.div>
               </Dialog.Content>

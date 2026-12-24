@@ -14,7 +14,8 @@ export class HttpError extends Error {
 /** The sign-up step a form problem belongs to, from the path of the field zod rejected. */
 function stepOf(path: PropertyKey[] | undefined) {
   const top = String(path?.[0] ?? "");
-  if (top === "participants") return "participants";
+  // The first runner's own name and date of birth are on the details step.
+  if (top === "participants") return path?.[1] === 0 && (path[2] === "dob" || path[2] === "fullName") ? "details" : "participants";
   if (top === "contact") return "details";
   if (top === "consents") return "waiver";
   if (top === "order") return "payment";

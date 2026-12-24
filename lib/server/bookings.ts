@@ -6,7 +6,7 @@ import { HttpError } from "./http";
 import { queueForBooking, sendSoon } from "./messages";
 import { orderFor, PhoneIn } from "./orders";
 import { CURRENCIES, PAYMENT_METHODS, type PaymentMethodId } from "@/lib/data";
-import { raceDayAge } from "@/lib/format";
+import { dobProblem, raceDayAge } from "@/lib/format";
 import { WAIVER } from "@/lib/content";
 
 /* ---------- input ---------- */
@@ -15,7 +15,7 @@ const Phone = PhoneIn;
 
 const ParticipantIn = z.object({
   fullName: z.string().trim().min(2, "Enter every participant's full name").max(80),
-  dob: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Enter dates of birth as DD/MM/YYYY"),
+  dob: z.string().regex(/^\d{1,2}\/\d{2}\/\d{4}$/, "Enter each date of birth with its day, month and year."),
   gender: z.enum(["Female", "Male", ""]),
   eventId: z.string().min(2).max(20),
   // No T-shirts and no names on bibs any more; older clients may still send these, and they are ignored.
@@ -56,7 +56,7 @@ type EventRow = { id: string; name: string; kind: string; min_age: number; open:
 
 const isoDate = (dob: string) => {
   const [d, m, y] = dob.split("/");
-  return `${y}-${m}-${d}`;
+  return `${y}-${m}-${d!.padStart(2, "0")}`;
 };
 
 /** Bookings from the older pay-after flow are held this long; pay-first bookings are already paid for. */
@@ -103,7 +103,7 @@ export async function createBooking(input: BookingInput) {
     const ev = byId.get(p.eventId);
     if (!ev) throw new HttpError(400, `${p.fullName}: that event is not available`, "participants");
     const age = raceDayAge(p.dob);
-    if (age === null) throw new HttpError(400, `${p.fullName}: check the date of birth`, i === 0 ? "details" : "participants");
+    if (age === null) throw new HttpError(400, `${p.fullName}'s date of birth is not a real date. ${dobProblem(p.dob) ?? "Check it"}.`, i === 0 ? "details" : "participants");
     if (age < ev.min_age) throw new HttpError(400, `${p.fullName} will be ${age} on race day. The ${ev.name} is for ${ev.min_age} and over.`, "participants");
     const minor = age < 18;
     let guardian: NonNullable<typeof p.guardian> | null = null;

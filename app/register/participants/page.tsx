@@ -7,12 +7,21 @@ import { PencilSimple, ShieldCheck, UserPlus, UsersThree, Check, Trash, WarningC
 import { EVENTS, RELATIONSHIPS, eventById, type Residence } from "@/lib/data";
 import { api } from "@/lib/client";
 import { useBooking, lead, newParticipant, entryPrice, fmt, type Participant, type Phone } from "@/lib/store";
-import { raceDayAge, initials } from "@/lib/format";
+import { raceDayAge, dobFilled, dobProblem, initials } from "@/lib/format";
 import { Field, TextInput, DateField, Select, Badge, PhoneField, RadioDot } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { StepFooter, StepTitle, SectionCard } from "@/components/register/Shell";
 import { cn } from "@/lib/cn";
+
+/** What a person still needs before the booking can go on, or null. */
+const missing = (p: Participant) => {
+  const name = !p.fullName.trim();
+  if (name && !p.dob) return "Add their name and date of birth";
+  if (name) return "Add their full name";
+  const dob = dobProblem(p.dob);
+  return dob && (p.dob ? `Date of birth: ${dob[0]!.toLowerCase()}${dob.slice(1)}` : "Add their date of birth");
+};
 
 const AVATAR = ["bg-forest text-white", "bg-royal text-white", "bg-cobalt text-white", "bg-ember text-white", "bg-navy text-white"];
 
@@ -22,6 +31,7 @@ export default function Participants() {
   const me = lead(b);
   const [editing, setEditing] = useState<Participant | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [code, setCode] = useState(b.teamCode);
   const [team, setTeam] = useState<{ name: string; kind: string; members: number } | null>(null);
   const [teamState, setTeamState] = useState<"idle" | "checking" | "ok" | "unknown">(b.teamCode ? "ok" : "idle");
@@ -62,6 +72,7 @@ export default function Participants() {
             const age = raceDayAge(p.dob);
             const minor = age !== null && age < 18;
             const ev = eventById(p.eventId);
+            const needs = checked ? missing(p) : null;
             return (
               <motion.li
                 key={p.id}
@@ -70,7 +81,7 @@ export default function Participants() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, x: -30 }}
                 transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                className="rounded-[1.25rem] border border-line bg-white shadow-card"
+                className={cn("rounded-[1.25rem] border bg-white shadow-card", needs ? "border-ember/60" : "border-line")}
               >
                 <div className="flex items-center gap-4 p-4 sm:p-5">
                   <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-sm font-bold", AVATAR[i % AVATAR.length])}>{initials(p.fullName) || "?"}</span>
@@ -96,6 +107,18 @@ export default function Participants() {
                     <PencilSimple weight="bold" className="size-[1.1rem]" />
                   </button>
                 </div>
+                {needs && (
+                  <button
+                    onClick={() => {
+                      setIsNew(false);
+                      setEditing({ ...p });
+                    }}
+                    className="flex w-full items-center gap-2 border-t border-dashed border-line px-5 py-3 text-left text-[0.8125rem] font-medium text-ember"
+                  >
+                    <WarningCircle weight="fill" className="size-4 shrink-0" />
+                    {needs}
+                  </button>
+                )}
                 {minor && (
                   <div className="flex items-center gap-2 border-t border-dashed border-line px-5 py-3 text-[0.8125rem] text-muted">
                     <ShieldCheck weight="fill" className="size-4 text-forest" />
@@ -161,7 +184,15 @@ export default function Participants() {
       </div>
 
       <StepFooter back="/register/details">
-        <Button size="lg" arrow onClick={() => router.push("/register/waiver")}>
+        <Button
+          size="lg"
+          arrow
+          onClick={() => {
+            setChecked(true);
+            if (b.participants.some(missing)) window.scrollTo({ top: 0, behavior: "smooth" });
+            else router.push("/register/waiver");
+          }}
+        >
           Continue with {b.participants.length} {b.participants.length === 1 ? "entry" : "entries"}
         </Button>
       </StepFooter>
@@ -241,10 +272,11 @@ function ParticipantEditor({
   const ownGuardian = !p.guardianIsLead || (p.isLead && minor);
   const errs = {
     name: !p.fullName.trim() && "Enter their full name",
-    dob: (!p.dob || age === null) && "Enter a date of birth",
+    dob: dobProblem(p.dob),
     guardian: minor && ownGuardian && (p.guardian.name.trim().length < 2 || p.guardian.phone.digits.length < 7) && "Add the parent or guardian's name and phone",
   };
   const ok = !tooYoung && Object.values(errs).every((e) => !e);
+  const dobErr = tried || dobFilled(p.dob) ? (errs.dob ?? undefined) : undefined;
 
   return (
     <Sheet
@@ -276,10 +308,10 @@ function ParticipantEditor({
         <Field label="Full name" required error={tried ? errs.name || undefined : undefined} className="sm:col-span-2">
           <TextInput value={p.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Awa Jallow" autoFocus />
         </Field>
-        <Field label="Date of birth" required error={tried ? errs.dob || undefined : undefined}>
-          <DateField value={p.dob} onChange={(v) => set({ dob: v })} />
+        <Field label="Date of birth" required htmlFor="pdob" error={dobErr} className="sm:col-span-2">
+          <DateField id="pdob" value={p.dob} onChange={(v) => set({ dob: v })} invalid={!!dobErr} />
         </Field>
-        <Field label="Gender">
+        <Field label="Gender" className="sm:col-span-2">
           <Select value={p.gender} onChange={(v) => set({ gender: v as "Female" | "Male" })} options={[{ value: "Female", label: "Female" }, { value: "Male", label: "Male" }]} />
         </Field>
         <Field

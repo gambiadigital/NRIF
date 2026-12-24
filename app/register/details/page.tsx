@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { UserCircle, ShieldPlus, ShieldCheck, Envelope } from "@phosphor-icons/react";
 import { RELATIONSHIPS, TOWNS } from "@/lib/data";
 import { useBooking, lead } from "@/lib/store";
-import { raceDayAge, category } from "@/lib/format";
+import { raceDayAge, category, dobFilled, dobProblem } from "@/lib/format";
 import { Field, TextInput, DateField, Select, PhoneField, Combobox } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { StepFooter, StepTitle, SectionCard } from "@/components/register/Shell";
@@ -25,7 +25,7 @@ export default function Details() {
 
   const errors = {
     name: !me.fullName.trim() && "Enter your full name",
-    dob: (!me.dob && "Enter your date of birth") || (me.dob && age === null && "Check the date, for example 12 / 03 / 1991"),
+    dob: dobProblem(me.dob),
     gender: !me.gender && "Choose one",
     phone: b.contact.phone.digits.length < 7 && "Enter a phone number we can text",
     email: !/^\S+@\S+\.\S+$/.test(b.contact.email.trim()) && "Enter an email address",
@@ -38,6 +38,8 @@ export default function Details() {
   const ok = Object.values(errors).every((e) => !e);
   const setGuardian = (g: Partial<typeof me.guardian>) => set({ guardianIsLead: false, guardian: { ...me.guardian, ...g } });
   const err = (k: keyof typeof errors) => (tried ? errors[k] || undefined : undefined);
+  // A date that cannot be right is pointed out as soon as it is filled in, not kept for Continue.
+  const dobErr = err("dob") ?? (dobFilled(me.dob) ? (errors.dob ?? undefined) : undefined);
 
   return (
     <div>
@@ -49,8 +51,8 @@ export default function Details() {
             <Field label="Full name" required htmlFor="name" error={err("name")} className="sm:col-span-2">
               <TextInput id="name" value={me.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="As on your ID" autoComplete="name" invalid={!!err("name")} />
             </Field>
-            <Field label="Date of birth" required htmlFor="dob" error={err("dob")}>
-              <DateField id="dob" value={me.dob} onChange={(v) => set({ dob: v })} invalid={!!err("dob")} />
+            <Field label="Date of birth" required htmlFor="dob" error={dobErr}>
+              <DateField id="dob" value={me.dob} onChange={(v) => set({ dob: v })} invalid={!!dobErr} />
             </Field>
             <Field label="Gender" required htmlFor="gender" error={err("gender")}>
               <Select

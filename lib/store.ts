@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { eventById, type Currency, type PaymentMethodId, type RaceEvent, type Residence } from "./data";
-import { money, raceDayAge, suggested } from "./format";
+import { dayFirst, money, raceDayAge, suggested } from "./format";
 
 /*
  * The booking as the participant builds it across the five steps. One booking holds many participants and goes
@@ -159,6 +159,10 @@ export const useBooking = create<Booking & Actions>()(
       name: "r4i-booking-v3",
       storage: createJSONStorage(() => sessionStorage),
       skipHydration: true,
+      merge: (saved, now) => {
+        const s = { ...now, ...(saved as Partial<Booking> | undefined) };
+        return { ...s, participants: s.participants.map((p) => ({ ...p, dob: dayFirst(p.dob) })) };
+      },
       partialize: (s) => {
         const { patch, patchContact, patchParticipant, addParticipant, removeParticipant, setResidence, setOthers, setConsent, reset, ...rest } = s;
         void patch; void patchContact; void patchParticipant; void addParticipant; void removeParticipant; void setResidence; void setOthers; void setConsent; void reset;

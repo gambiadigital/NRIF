@@ -2,16 +2,17 @@
 
 /*
  * Every control here is custom: no native select, no browser date picker, no raw tel input. Inputs format
- * themselves as people type (phone groups, DD / MM / YYYY), and the faint remainder shows what is still to come.
+ * themselves as people type (phone groups), and the faint remainder shows what is still to come.
  */
 
-import { forwardRef, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { forwardRef, useContext, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type Ref } from "react";
 import { Popover } from "radix-ui";
 import { motion, AnimatePresence } from "motion/react";
 import { CaretDown, Check, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
-import { COUNTRY_CODES, formatPhone, phoneMax } from "@/lib/format";
+import { COUNTRY_CODES, MONTHS, formatPhone, phoneMax } from "@/lib/format";
 import type { Phone } from "@/lib/store";
+import { InSheet } from "./sheet";
 
 export const inputBase =
   "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-[0.9375rem] text-navy outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint hover:border-line-strong focus:border-forest focus:shadow-[0_0_0_4px_rgb(19_95_64/0.12)]";
@@ -95,6 +96,7 @@ export function PhoneField({ value, onChange, id, invalid }: { value: Phone; onC
   const shown = formatPhone(value.digits, value.iso);
   const ghost = country.sample.slice(shown.length);
   const [open, setOpen] = useState(false);
+  const inSheet = useContext(InSheet);
 
   function handle(raw: string) {
     let digits = raw.replace(/[^\d+]/g, "");
@@ -118,14 +120,14 @@ export function PhoneField({ value, onChange, id, invalid }: { value: Phone; onC
         invalid && "border-ember/70",
       )}
     >
-      <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Root open={open} onOpenChange={setOpen} modal={inSheet}>
         <Popover.Trigger className="flex shrink-0 items-center gap-1.5 border-r border-line pl-3 pr-2.5 text-[0.9375rem] font-medium text-navy outline-none hover:bg-paper">
           <span className="rounded-md bg-sand px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-muted">{country.iso}</span>
           {country.dial}
           <CaretDown weight="bold" className="size-3 text-faint" />
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Content align="start" sideOffset={6} className="z-[80] w-64 rounded-2xl border border-line bg-white p-1.5 shadow-lift">
+          <Popover.Content align="start" sideOffset={6} className="z-[100] w-64 rounded-2xl border border-line bg-white p-1.5 shadow-lift">
             {COUNTRY_CODES.map((c) => (
               <button
                 key={c.iso}
@@ -161,52 +163,77 @@ export function PhoneField({ value, onChange, id, invalid }: { value: Phone; onC
   );
 }
 
-/* ---------- Date of birth: DD / MM / YYYY ---------- */
+/* ---------- Date of birth: day, month by name, year ---------- */
 
+const MONTH_OPTIONS = MONTHS.map((label, i) => ({ value: String(i + 1).padStart(2, "0"), label }));
+
+/**
+ * The month is chosen by its name, never typed as a number: 03/04 is 3 April in The Gambia and March 4 in the US, and
+ * nothing in the numbers says which was meant. The value is still kept as DD/MM/YYYY.
+ */
 export function DateField({ value, onChange, id, invalid }: { value: string; onChange: (v: string) => void; id?: string; invalid?: boolean }) {
-  const [d, m, y] = value ? value.split("/") : ["", "", ""];
-  const parts = [d ?? "", m ?? "", y ?? ""];
-  const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
-  const lens = [2, 2, 4];
-  const ph = ["DD", "MM", "YYYY"];
-
-  function set(i: number, raw: string) {
-    const v = raw.replace(/\D/g, "").slice(0, lens[i]);
-    const next = [...parts];
-    next[i] = v;
-    onChange(next.every((p) => !p) ? "" : next.join("/"));
-    if (v.length === lens[i] && i < 2) refs[i + 1]!.current?.focus();
-  }
+  const [d = "", m = "", y = ""] = value.split("/");
+  const month = useRef<HTMLButtonElement>(null);
+  const year = useRef<HTMLInputElement>(null);
+  const picked = useRef(false);
+  const put = (day: string, mon: string, yr: string) => onChange(day || mon || yr ? `${day}/${mon}/${yr}` : "");
+  const box = cn(inputBase, "px-2 text-center tabular", invalid && "border-ember/70");
 
   return (
-    <div
-      className={cn(
-        "flex h-12 items-center rounded-xl border border-line bg-white px-1.5 transition-[border-color,box-shadow] focus-within:border-forest focus-within:shadow-[0_0_0_4px_rgb(19_95_64/0.12)] hover:border-line-strong",
-        invalid && "border-ember/70",
-      )}
-    >
-      {parts.map((p, i) => (
-        <div key={i} className="flex items-center">
-          <input
-            id={i === 0 ? id : undefined}
-            ref={refs[i]}
-            inputMode="numeric"
-            aria-label={["Day", "Month", "Year"][i]}
-            placeholder={ph[i]}
-            value={p}
-            onChange={(e) => set(i, e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Backspace" && !p && i > 0) refs[i - 1]!.current?.focus();
-              if (e.key === "/" && i < 2) {
-                e.preventDefault();
-                refs[i + 1]!.current?.focus();
-              }
-            }}
-            className={cn("h-9 rounded-lg bg-transparent text-center text-[0.9375rem] text-navy outline-none tabular placeholder:text-faint focus:bg-paper", i === 2 ? "w-16" : "w-10")}
-          />
-          {i < 2 && <span className="px-0.5 text-faint">/</span>}
-        </div>
-      ))}
+    <div role="group" aria-label="Date of birth" className="grid grid-cols-[3rem_minmax(0,1fr)_4.25rem] gap-1.5">
+      <input
+        id={id}
+        inputMode="numeric"
+        aria-label="Day"
+        aria-invalid={invalid || undefined}
+        placeholder="Day"
+        value={d}
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, "").slice(0, 2);
+          put(v, m, y);
+          if (v.length === 2) month.current?.focus();
+        }}
+        // Read from the box, not from `d`: moving on to the month blurs this before the new value has rendered.
+        onBlur={(e) => /^[1-9]$/.test(e.currentTarget.value) && put(`0${e.currentTarget.value}`, m, y)}
+        onKeyDown={(e) => {
+          if (e.key === "/") {
+            e.preventDefault();
+            month.current?.focus();
+          }
+        }}
+        className={box}
+      />
+      <Select
+        label="Month"
+        placeholder="Month"
+        value={m}
+        options={MONTH_OPTIONS}
+        invalid={invalid}
+        triggerRef={month}
+        className="px-3"
+        onChange={(v) => {
+          picked.current = true;
+          put(d, v, y);
+        }}
+        onCloseAutoFocus={(e) => {
+          if (picked.current && y.length < 4) {
+            e.preventDefault();
+            year.current?.focus();
+          }
+          picked.current = false;
+        }}
+      />
+      <input
+        ref={year}
+        inputMode="numeric"
+        aria-label="Year"
+        aria-invalid={invalid || undefined}
+        placeholder="Year"
+        value={y}
+        onChange={(e) => put(d, m, e.target.value.replace(/\D/g, "").slice(0, 4))}
+        onKeyDown={(e) => e.key === "Backspace" && !y && month.current?.focus()}
+        className={box}
+      />
     </div>
   );
 }
@@ -223,6 +250,9 @@ export function Select({
   id,
   invalid,
   className,
+  label,
+  triggerRef,
+  onCloseAutoFocus,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -231,24 +261,55 @@ export function Select({
   id?: string;
   invalid?: boolean;
   className?: string;
+  /** Read out before the choice, for a control with no visible label of its own. */
+  label?: string;
+  triggerRef?: Ref<HTMLButtonElement>;
+  /** Where the focus goes once the list closes (back to this control unless prevented). */
+  onCloseAutoFocus?: (e: Event) => void;
 }) {
+  const inSheet = useContext(InSheet);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const current = options.find((o) => o.value === value);
+  // Typing a letter goes to the next choice that starts with it, as in the browser's own lists.
+  const startingWith = (key: string, from: number) => {
+    if (!/^[a-z]$/i.test(key)) return -1;
+    const order = options.map((_, i) => (from + 1 + i) % options.length);
+    return order.find((i) => options[i]!.label.toLowerCase().startsWith(key.toLowerCase())) ?? -1;
+  };
+  // The keyboard focus goes with the highlighted choice, and the list scrolls to it (the page itself never moves).
+  const focusOn = (list: HTMLElement, i: number) => {
+    const o = list.querySelectorAll<HTMLElement>("[role=option]")[i];
+    if (!o) return;
+    o.focus({ preventScroll: true });
+    const a = o.getBoundingClientRect();
+    const b = list.getBoundingClientRect();
+    if (a.top < b.top + 6) list.scrollTop -= b.top + 6 - a.top;
+    else if (a.bottom > b.bottom - 6) list.scrollTop += a.bottom - b.bottom + 6;
+  };
+  const go = (list: HTMLElement, i: number) => {
+    setActive(i);
+    focusOn(list, i);
+  };
   const openWith = (o: boolean) => {
     if (o) setActive(Math.max(0, options.findIndex((x) => x.value === value)));
     setOpen(o);
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={openWith}>
+    <Popover.Root open={open} onOpenChange={openWith} modal={inSheet}>
       <Popover.Trigger
         id={id}
+        ref={triggerRef}
+        aria-label={label && (current ? `${label}: ${current.label}` : label)}
         className={cn(inputBase, "flex items-center justify-between gap-2 text-left", !current && "text-faint", invalid && "border-ember/70", className)}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
+          if (open || e.ctrlKey || e.metaKey || e.altKey) return;
+          const hit = startingWith(e.key, -1);
+          if (e.key === "ArrowDown" || hit >= 0) {
             e.preventDefault();
             openWith(true);
+            if (hit >= 0) setActive(hit);
           }
         }}
       >
@@ -262,14 +323,23 @@ export function Select({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-[80] max-h-72 w-[var(--radix-popover-trigger-width)] min-w-44 overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-lift"
+          className="z-[100] max-h-72 w-[var(--radix-popover-trigger-width)] min-w-44 overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-lift"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            focusOn(e.currentTarget as HTMLElement, active);
+          }}
+          onCloseAutoFocus={onCloseAutoFocus}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
+            const hit = e.ctrlKey || e.metaKey || e.altKey ? -1 : startingWith(e.key, active);
+            if (hit >= 0) {
               e.preventDefault();
-              setActive((a) => Math.min(options.length - 1, a + 1));
+              go(e.currentTarget, hit);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              go(e.currentTarget, Math.min(options.length - 1, active + 1));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setActive((a) => Math.max(0, a - 1));
+              go(e.currentTarget, Math.max(0, active - 1));
             } else if (e.key === "Enter") {
               e.preventDefault();
               onChange(options[active]!.value);
@@ -371,7 +441,7 @@ export function Combobox({
           align="start"
           sideOffset={6}
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="z-[80] w-[var(--radix-popover-trigger-width)] min-w-56 rounded-2xl border border-line bg-white p-1.5 shadow-lift"
+          className="z-[100] w-[var(--radix-popover-trigger-width)] min-w-56 rounded-2xl border border-line bg-white p-1.5 shadow-lift"
         >
           {list.map((o, i) => (
             <button

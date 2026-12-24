@@ -34,13 +34,42 @@ export function suggested(gbp: number, currency: Currency) {
   return Math.max(step, Math.round(raw / step) * step);
 }
 
-/** Age on race day from a DD/MM/YYYY date of birth. */
-export function raceDayAge(dob: string): number | null {
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/**
+ * Dates of birth are kept as DD/MM/YYYY. People in the US write the month first, so a form left open from before the
+ * month was chosen by name can hold 03/25/1980. There is no 25th month, so that can only be 25 March: turn it round.
+ */
+export function dayFirst(dob: string) {
   const m = dob.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 && Number(m[2]) > 12 && Number(m[2]) <= 31 ? `${m[2]}/${m[1]}/${m[3]}` : dob;
+}
+
+/** Day, month and year are all there, so a problem can be shown straight away instead of on Continue. */
+export const dobFilled = (dob: string) => /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dob);
+
+/** What is wrong with a date of birth, in words for the person filling in the form, or null when it is a real one. */
+export function dobProblem(dob: string): string | null {
+  const [d = "", mo = "", y = ""] = dob.split("/");
+  if (!d && !mo && !y) return "Enter the date of birth";
+  if (!d) return "Enter the day";
+  if (Number(d) < 1 || Number(d) > 31) return "Check the day: it should be from 1 to 31";
+  if (!mo || Number(mo) < 1 || Number(mo) > 12) return "Choose the month";
+  if (y.length < 4) return "Enter the full year, for example 1990";
+  const days = new Date(Date.UTC(Number(y), Number(mo), 0)).getUTCDate();
+  const month = MONTHS[Number(mo) - 1];
+  if (Number(d) > days) return `Check the day: ${month}${mo === "02" ? ` ${y}` : ""} has ${days} days`;
+  return raceDayAge(dob) === null ? "Check the year" : null;
+}
+
+/** Age on race day from a DD/MM/YYYY date of birth (the day may be one figure), or null when it is not a real date. */
+export function raceDayAge(dob: string): number | null {
+  const m = dob.match(/^(\d{1,2})\/(\d{2})\/(\d{4})$/);
   if (!m) return null;
   const [, d, mo, y] = m.map(Number) as unknown as [number, number, number, number];
   const birth = new Date(Date.UTC(y, mo - 1, d));
-  if (Number.isNaN(birth.getTime()) || birth.getUTCDate() !== d) return null;
+  // Date.UTC rolls month 25 over into a later year, so the month is checked as well as the day.
+  if (Number.isNaN(birth.getTime()) || birth.getUTCDate() !== d || birth.getUTCMonth() !== mo - 1) return null;
   const race = new Date(RUN.dateISO);
   let age = race.getUTCFullYear() - y;
   if (race.getUTCMonth() < mo - 1 || (race.getUTCMonth() === mo - 1 && race.getUTCDate() < d)) age--;
